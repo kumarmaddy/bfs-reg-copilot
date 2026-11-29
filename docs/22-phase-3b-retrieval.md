@@ -722,3 +722,61 @@ T2 is closed: no second prompt, no other model, no different line length or posi
 trial T1 (Appendices K and L) and T2 were each judged by a rule fixed before the run. None was adopted.
 Packing fixed one item without harm; no candidate reached the rule. The limit of the current evidence is
 documented in Appendices J and L.
+
+## Appendix O: gold v5 and the design of candidate G, per-term glossary units (2026-11-29)
+
+**Why this exists.** Gold v4 has no answerable item that is answered from a glossary section or a
+table. A rendition exploration run outside the repo on 2026-11-29 therefore could not measure its
+largest change, and a separate probe of 60 term questions, seeded from the STR glossary, showed per-term
+units raising hit@1 from 39 to 59 of 60 while grouping table rows gave no gain. Because the probe's
+questions came from the same text that produced the idea, it is not evidence for adoption. This appendix
+adds independent gold items and fixes the rule before candidate G exists.
+
+**Gold v5 (`eval/gold/gold-v5.yaml`, `gold-v5-lineage.json`).** v4's 116 items, unchanged, plus 30
+answerable items of type `definition`, ids `G-CPR-D01..D10`, `G-RBA-D01..D10`, `G-STR-D01..D10`. Each
+is written from one glossary entry; the FINTRAC glossary text is identical on the CPR, RBA and STR pages,
+so each page has ten different terms. Key points are paraphrases, not copied text. The assistant drafted
+the items; the owner reviewed them on 2026-11-29; there is no independent reviewer. Supporting chunks are
+the fewest standard chunks that cover the entry (29 items one chunk, `G-CPR-D10` two). Split, fixed
+once: the 30 are ordered by sha256 of `bfs-gold-v5-sealed-split:<id>` and the first 8 are sealed
+(`G-CPR-D01, D02, D05, D07, D08`; `G-RBA-D02, D06`; `G-STR-D01`). 22 are dev. Gold v5 has 146 items,
+36 sealed (24.7%); the composition checks pass. The sealed 8 have not been read by any script.
+
+**Baseline (script `glossary_baseline.py`, rc-1 dense bge-m3 top 5, stored vectors, 22 dev items).**
+Scoring is by entry content, so it is fair to any arrangement of the page and credits a correct copy
+from any of the three glossaries: *answered@k* means a top-k entry contains the term line and the first
+60 characters of its definition; *complete@5* means the top 5 together hold at least 95% of the entry's
+lines. Result: answered@1 11, answered@5 13 of 22, complete@5 13, MRR 0.577. 40 of the 110 top-5 slots
+hold text identical to another slot (copies of the same glossary window across the three pages). Short,
+common terms fail most (`G-STR-D02` "Facts" is outside the top 20; `G-CPR-D06` "Third party" ranks 14).
+
+**Candidate G, mechanism.** On the three FINTRAC pages, the glossary section is split into one unit per
+term (about 150 units each) instead of 1,800-character windows; each unit is the entry's own text, with
+the heading path as in ADR-0012. Other sections and pages are unchanged. Units are verified to cover the
+section text verbatim. Nothing is built or changed in the repo until this appendix is merged. If G
+passes the rule it needs an amendment of ADR-0012, re-chunking and re-embedding of three pages, and a
+decision on the identical copies across the three glossaries (citation and duplicate handling); those
+are not decided here.
+
+**Rule, fixed now, not changed after any run.** G qualifies only if all of these hold:
+1. On the 22 dev definition items: answered@5 at least 19 (baseline 13), complete@5 at least 19, MRR at
+   least 0.80.
+2. On the 59 eligible existing items: net all-gold@5 not below the baseline of 49, with no item newly
+   incomplete; hit@5 not lower on dev-b (24 of 28) or original dev (30 of 32).
+3. Original dev M2 12 of 12 and M5 0; dev-b M2 and M5 no worse than rc-1.
+4. Full pipeline: M1 on the 22 definition dev items not below the rc-1 run on the same items (measured
+   before G is built), and M1 on original dev within one question of 27 of 32.
+5. Added retrieval p95 at most 2 s and end-to-end p95 at most 21 s.
+6. The 8 sealed items are opened once, only after rules 1 to 5 pass, and count as the fresh hold-out for
+   this candidate (D-10).
+Rules 2 to 5 are stricter than for earlier candidates because the glossary is shared with questions that
+are not definition questions.
+
+**Not allowed after the result.** A second splitting rule, a changed unit size or a subset of pages
+chosen after seeing results. If G fails, it is closed and recorded here.
+
+**Limits.** The rule was written after the baseline was seen and after the probe suggested the direction.
+22 dev items leave a swing of one or two items inside the noise. The items cover 30 of about 450 terms
+(150 on each of three identical glossaries) and one domain, FINTRAC definitions; the evidence does not
+cover OSFI pages, tables or non-definition questions. The assistant wrote the items; the owner reviewed
+them; there is no independent reviewer.

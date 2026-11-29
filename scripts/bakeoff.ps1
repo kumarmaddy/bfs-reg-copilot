@@ -110,6 +110,20 @@ function Test-Clean($result) {
     return ([int]$errors.Groups[1].Value -eq 0) -and ([int]$malformed.Groups[1].Value -eq 0)
 }
 
+# why a run is not clean, for the log (Err can be empty, so say which check failed)
+function Get-NotCleanReason($result) {
+    if ($result.Code -ne 0) {
+        $detail = if ($result.Err) { "$($result.Err)".Trim() } else { "no error text" }
+        return "exit code $($result.Code): $detail"
+    }
+    $errors = [regex]::Match($result.Out, "errors (\d+)")
+    $malformed = [regex]::Match($result.Out, "malformed model outputs: (\d+)")
+    if (-not $errors.Success -or -not $malformed.Success) { return "the run summary lines were not found in the output" }
+    if ([int]$errors.Groups[1].Value -ne 0) { return "$($errors.Groups[1].Value) item errors" }
+    if ([int]$malformed.Groups[1].Value -ne 0) { return "$($malformed.Groups[1].Value) malformed model outputs" }
+    return "unknown"
+}
+
 function Get-InstalledTags {
     return @((Invoke-RestMethod -Uri "$OllamaUrl/api/tags").models | ForEach-Object { $_.name })
 }
@@ -138,7 +152,7 @@ if ($Calibrate) {
             $perItem = [math]::Round($watch.Elapsed.TotalSeconds / $itemCount, 1)
             $projected = [math]::Round($perItem * $DevItems / 60, 0)
             $decision = "RUN"
-            if (-not $clean) { $decision = "SKIP (not clean: $($r.Err))" }
+            if (-not $clean) { $decision = "SKIP (not clean: $(Get-NotCleanReason $r))" }
             elseif ($projected -gt (0.7 * $MaxRunMin)) { $decision = "SKIP (projected $projected min is over 70% of the $MaxRunMin min cap)" }
             Log ("  {0,-8} clean={1}  {2} s per item  projected full run {3} min  -> {4}" -f $variant, $clean, $perItem, $projected, $decision)
             $rows += [pscustomobject]@{ model = $model; variant = $variant; budget = $budget; noThink = ($variant -eq "nothink")

@@ -1087,3 +1087,50 @@ diagnostic, not rule-bound.
 **Limits.** 15 items; two neighbour rules chosen by the assistant. A fail closes these rules, not every link
 design (for example question-aware expansion or reranking over a larger pool, the second tried and failed in 3b
 on other items). Regrouping was not tested.
+
+## Appendix V: where the cross-section items fail, rank diagnostic, baseline and oracle (2026-11-29)
+
+**Purpose.** After rule 1 closed expansion (Appendix U), three descriptive checks on the 15 dev XS items to see
+where the limit lies. None is bound by a rule and none changes a decision of Appendix T.
+
+**Rank diagnostic (`rank_diagnostic.py`, dense rank among all 663 chunks of every supporting chunk).** Worst rank
+per item: 2, 3, 4, 5, 5, 8, 9, 9, 9, 11, 19, 28, 30, 34, 278. All supporting chunks lie within the top 5 for 5
+items, top 8 for 6, top 10 for 9, top 15 for 10, top 20 for 11, top 30 for 13. Four items miss the top 5 by a
+small margin (ranks 8 and 9). A few chunks are far out because the question does not mention their aspect
+(for example the independent-oversight section of E-21 at rank 28 and the step 4 expectations of the RBA at 34).
+Two labels are over-inclusive: `G-CPR-X02` lists a second window of section 4 (rank 278) that its key points do
+not need, and `G-E23-X03` lists both windows of one section because the anchor straddled a window boundary.
+These items fail the strict all-gold measure partly for that reason. The labels are not changed here; any
+correction is a declared change in a later gold version, not a silent edit.
+
+**Baseline and oracle, 15 dev XS items (gold v6; qwen2.5:7b, prompt v1, guard on, G chunk set in `bfs_g`;
+grades are the assistant's strict pre-grades accepted by the owner; every pass rule needs all three key points).**
+
+| Run | M1 | Over-refusal | M4 hit@5 | M5 | p95 |
+|---|---|---|---|---|---|
+| Baseline, dense top 5 (`xs-baseline`) | 1 of 15 (7%, 95% CI 1% to 30%) | 2 of 15 | 13 of 15 | 0 of 29 | 17.4 s |
+| Oracle, gold chunks given (`xs-oracle`) | 5 of 15 (33%, 95% CI 15% to 58%) | 0 of 15 | 15 of 15 | 0 of 37 | 16.1 s |
+
+Two of the five oracle passes rest on borderline calls (`G-CPR-X02`, `G-STR-X01`); `G-RBA-X03` was graded
+not passing on a borderline call. Without the two borderline passes the oracle M1 is 3 of 15. The baseline's one
+pass is `G-RBA-X02`. No answer contradicted the page. Three baseline answers failed the mechanical citation
+check or refused (`G-CPR-X01`, `G-CPR-X02`, `G-E21-X02`) and count as not correct.
+
+**Gate 0 as written.** Oracle M1 of 5 is the baseline's 1 plus 4, so the gate's condition (baseline plus 3) is
+met, but not cleanly: without the borderline passes it is 3, only 2 above. The gate was defined for an arm that
+passed rule 1; none did, so it did not decide anything.
+
+**What it shows.** Even with the supporting chunks given, the 7B model states all three required points for
+at most about one in three of these items. The usual failure is an omitted facet, not a wrong statement. Retrieval
+has headroom (a top-10 pool would hold all supporting chunks for 9 of 15 instead of 5), but the oracle shows the
+generator caps what that can turn into. Together with doc 20, the evidence points at the generator's completeness
+on multi-part questions, not at chunk grouping or links, as the main limit for cross-section questions.
+
+**Decisions.** No pool-size experiment is pre-registered now. Regrouping by topic is not pursued: the far-out
+chunks are far because of wording, and regrouping the same words would not move them. The evidence goes into the
+Gate 4 note and the I-14 model-risk checklist (does a larger approved model help multi-section questions).
+The 5 sealed XS items stay unread.
+
+**Limits.** 15 items, written by the assistant, one grader (the assistant, accepted by the owner); the strict
+all-three rule is demanding and some of the gap may come from item design. Two labels are over-inclusive (above).
+Prompt versions v2 and v3 exist; whether they addressed multi-part answers is `[to verify]` in doc 20.

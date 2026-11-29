@@ -297,3 +297,34 @@ supporting chunks of multi-chunk answers, which is the kind of question that fai
 4. **B, query rewriting; C, re-chunking.** Unchanged; C stays last. The misses that span many
    sections (G-B10-005, G-E23-008, G-RBA-011) are the strongest case for C or B, and may be beyond
    what any change here can fix; that outcome is a valid result of this phase.
+
+## Appendix F: design of candidate A0+A1, fixed before the run (2026-11-29)
+
+**Candidate.** `A0+A1`, in `src/bfs_reg_copilot/retrieve/collapse.py`, selected with
+`--retrieval dedupe-pull`. `--retrieval dedupe` is A0 alone, `--retrieval dense` is `rc-1`.
+
+**Method, exactly.**
+1. Fetch the 15 best dense results (bge-m3, unchanged).
+2. A0: remove any result whose text is identical to that of a higher-ranked result. Keep the
+   highest-ranked copy, which is the one that is cited. Keep the first 10 distinct results (the pool).
+3. A1: look at the 3 best pool results (the anchors). Walk the pool in order; after each anchor,
+   place the other pool results from the same section directly behind it. Cut the list at 5.
+   Nothing outside the pool is added, no chunk id changes and no model is called.
+
+The numbers 15, 10 and 3 are fixed here and are not tuned after the run. They were chosen as round
+values: the pool equals the hit@10 diagnostic of Appendix D.
+
+**Disclosure.** The design was written after the baseline ranks of the six incomplete items (Appendix
+D, Appendix E) were seen, so a gain on dev-b and original dev is optimistic by construction: three of
+those items have all gold chunks in one section. The sealed set is the unbiased test (step 3b.6).
+
+**Judgement.** Offline stage (retrieval only, no generator): `retrieval_candidates_3b4.py` on dev-b
+and original dev, 59 eligible items. The candidate must meet rule 1 (net all-gold@5 gain of at least 3
+and at most 1 item newly incomplete), rule 2 (hit@5 not down on either set) and the retrieval part of
+rule 5 (added p95 of at most 2 s). Only if it passes does the full-pipeline stage run, with rules 3 and
+4 against the figures in Appendix D. A0 is also scored alone as a diagnostic; it is not adopted
+separately, because rule 1 applies to the candidate as one unit.
+
+**If it fails.** The result is recorded with the fixed and broken item ids. The next candidate is the
+reranker variant or B, each with its own design committed first (Appendix E). A failed offline stage
+is not repeated with different numbers.

@@ -1,8 +1,8 @@
 # 22. Phase 3b: retrieval
 
-Status: **Draft**, decided by the owner on 2026-11-29. This phase sits between Phase 3 and Phase 4.
-It has its own pre-registered rules; none of the numbers in section 5 are final until step 3b.3
-is committed.
+Status: **Closed on 2026-11-29: no retrieval change adopted, `rc-1` stays** (Appendix J). Decided by
+the owner on 2026-11-29; it sat between Phase 3 and Phase 4. The rules in section 5 were fixed at
+step 3b.3 before any candidate was built.
 
 ## 1. Why this phase exists
 
@@ -394,3 +394,210 @@ passes, a full-pipeline run on dev-b follows for rules 3 and 4, then the sealed 
 **If it fails.** Phase 3b closes: `rc-1` stays, and the limit and everything tried (reranker in Phase
 2, A0, A0+A1, B) are documented, then the Phase 4 decision follows. No second attempt with changed
 numbers.
+
+## Appendix I: result of candidate B, offline stage (2026-11-29)
+
+Run: `retrieval_candidate_b_3b4.py`, gold v4, dev-b (28 answerable) and original dev (32), dense
+bge-m3 top 5, `qwen2.5:3b` rewrite with prompt `r1`, 20 results per search fused by reciprocal rank;
+design exactly as in Appendix H (committed before the run). The baseline reproduced the recorded
+figures. No rewrite fell back to the original wording.
+
+| Variant | Fixed | Broken | Net all-gold@5 | hit@5 dev-b | hit@5 orig. dev | Added p50 / p95 | Offline stage |
+|---|---|---|---|---|---|---|---|
+| B (rewrite + fuse) | G-STR-003, G-RBA-004 | G-E21-002, G-CPR-011, G-STR-001 | -1 | 23 (down 1) | 30 (=) | 0.95 s / 1.22 s | not met (rules 1 and 2) |
+
+**Verdict.** Not adopted. Rule 1 needs a net gain of 3 with at most 1 newly incomplete item (here net
+-1, 3 broken); rule 2 fails because hit@5 on dev-b fell from 24 to 23. Latency was acceptable (rule 5,
+retrieval part). By Appendix H the stage is not repeated and no full-pipeline run is made.
+
+**What the output shows** (item ids and the rewritten queries only):
+- It fixed the kind of gap it was meant for. G-STR-003 ("tell its client", where the text says
+  "inform" and "tip off") was retrieved once the rewrite used "disclose"; G-RBA-004 gained its second
+  chunk.
+- A small model that sees no corpus also adds wording the text does not use, and the fusion then
+  lets that wording displace a good original hit: "define critical operations" became "criteria
+  outlined for critical operations" (G-E21-002 lost its chunk); a CPR training question gained "OSFI
+  and FINTRAC" (G-CPR-011 lost a chunk); "threshold ... how does it differ" became "thresholds and
+  criteria comparison" (G-STR-001 lost a chunk).
+- The two hardest items did not move: G-E23-003 ("How does E-23 define a model?") and G-RBA-011 (an
+  abstract multi-part question) were rewritten into near copies of the original.
+
+## Appendix J: close-out of Phase 3b (2026-11-29)
+
+**Outcome: no retrieval change is adopted. `rc-1` stays (qwen2.5:7b, prompt v1, dense top 5, guard
+on). There is no `rc-2`.** This is the exit the plan allowed.
+
+| Change | Evidence | Result |
+|---|---|---|
+| Fulltext, hybrid fusion (doc 15) | Phase 2 | Did not meet its rule |
+| Cross-encoder reranker over a hybrid pool (doc 20, 3.5) | Phase 2, 32 dev items | All-gold@5 25 against 27 for dense; helps only at k = 8 |
+| A0, collapse exact duplicates | Appendix G, 59 items | No effect on any item |
+| A0+A1, plus same-section pull | Appendix G | Net 0, hit@5 on dev-b down 1 |
+| B, query rewriting (3b model) | Appendix I | Net -1, hit@5 on dev-b down 1 |
+| C, re-chunking | Not tried | See below |
+
+**What this phase established.**
+- Evidence that can measure retrieval now exists: gold v4 (116 items), dev-b (40 items, 28 answerable)
+  with `rc-1` baselines for retrieval (hit@5 24 of 28, all-gold@5 22 of 28) and for the full pipeline
+  (M1 17 of 28, M2 9 of 9, M5 0, p95 18.27 s), plus original dev unchanged.
+- The failures that remain are questions that need several sections (G-B10-005, G-E23-008,
+  G-RBA-011, G-B10-013) or that are short and generic (G-E23-003), plus a few that miss one chunk.
+  Single-section questions with specific wording retrieve; the 17 such items written for 3b.1 all
+  did.
+- At k = 5, each change tried fixed some items and broke others. Reordering (A1, the reranker) and
+  re-wording (B) both move failures between items instead of adding context, and more context at
+  k = 8 was already shown to hurt the generator (doc 20, 3.1). None of them nets a gain under the
+  rule fixed beforehand.
+- The retrieval limit is therefore documented rather than removed. It is not the only limit: in the
+  hold-out and M6 work most unsupported answers were generation errors (doc 20), and the targets M1
+  of 90% and M6 of 90% stay unmet, as already recorded.
+
+**Not done, and why.** Re-chunking (C) was not tried. The misses are not caused by chunk size on the
+evidence we have (they span sections or differ in wording), it would change every chunk id and
+require migrating all gold references and a full re-embed, and the two cheaper changes that touch
+the same slots did not help. It stays an option for a later phase if the corpus, the chunker or the
+question mix changes, and would need its own rule committed first.
+
+**Sealed set.** The new sealed hold-out (28 items: 20 answerable, 6 refusal, 2 adversarial) was never
+retrieved against or run. It stays sealed for the next release candidate (D-10), which is run on it
+once.
+
+**Limits of this evidence.**
+- 28 answerable items on dev-b. One or two items are noise; the rules asked for three.
+- The author and reviewer are the same people as for earlier sets, there was no independent reviewer,
+  and the grades are the assistant's pre-grades accepted by the owner. A key point counted as hit when
+  its gist was present; five dev-b passes depend on that (Appendix D).
+- The designs of A0+A1 and B were written after the baseline ranks were seen. The design commits
+  (A0+A1: `cb253c0`, B: `44cf9c1`) came before the runs, and no number was changed after a run.
+- The evidence applies to this corpus of seven pages, dense bge-m3 and k = 5.
+
+**Next.** The Phase 4 decision follows. Open items that matter for it: the licence and model-risk
+review of the generator (RAID I-14), the M1 and M6 gaps stated above, and the Ollama serving settings
+used for latency figures (doc 21; keeping models loaded changes cold-start but not the figures here).
+
+## Appendix K: design of the re-chunking trial on B-10, candidate C (2026-11-29)
+
+**Status.** Phase 3b closed in Appendix J with `rc-1` unchanged. Appendix J left re-chunking open,
+to be tried only with its own rule committed first. The owner asked for that trial on 2026-11-29.
+This appendix is that rule. It does not reopen the `rc-1` decision: that changes only if a later
+candidate passes the full rule of section 5 and a new sealed hold-out run (D-10).
+
+**Why try it.** The pages are written as law and guidance, not for retrieval. On B-10 the incident
+requirements are a principle (s044, 225 characters) and four numbered expectations (s045 to s048,
+301 to 482 characters each), five separate chunks that each carry a long heading path and little
+text. G-B10-005 needs all four expectations and none of s045 to s048 reached its top 5.
+
+**Two kinds of reformatting, and which one this is.**
+1. *Structural*: the same page words, grouped differently. Low model risk, because what the model
+   quotes and what a citation shows are still the official words.
+2. *Rewriting*: generated text (summaries, context lines, hypothetical questions) next to legal text.
+   It can bridge wording gaps, but candidate B showed what a small model adds. If it is ever tried
+   it is embed-only (the stored and cited text stays verbatim) and has its own rule (T2, below).
+
+This trial is structural only. Nothing is reworded, and the verbatim check (G2) enforces it.
+
+**What was observed before this design was written** (so the design is not presented as blind):
+the candidates CSV of the A0+A1 run (Appendix G) shows G-B10-005, G-B10-013 and G-B10-001 failing with dense top-5 lists
+that contain an `s000:c000` entry. That CSV dropped the page name from each rank, so it cannot say
+whether the entry is B-10's own cover block or another page's. This is `[to verify]` in the trial
+output, which keeps the page name; variant Z below separates the two. The size limit for merged
+blocks (2,400 characters) was chosen after seeing that the 2.4.2 subtree is 2,172 characters with its
+heading lines, and the 1,800-character standard limit would split it. That is a choice made with the
+answer in view and is recorded as a limitation.
+
+**Method (T1).** `src/bfs_reg_copilot/ingest/restructure.py` builds blocks from the heading tree:
+the largest subtree with at least two sections whose text, with each descendant's heading line in
+front of its text, is at most 2,400 characters becomes one block; a single section is left to the
+standard chunker, so unmerged text is chunked exactly as before. On B-10 (63 sections, 71 standard
+chunks) this gives 50 blocks, 10 of them merged: s008-s009, s019-s022, s024-s026, s028-s030,
+s034-s037, s038-s039, s042-s043, s044-s048, s050-s051, s053-s055. T1 also leaves the cover block
+(s000, 787 characters of publication metadata and navigation text) out of the index.
+
+**Scope and isolation.** Only the B-10 page. The trial runs in memory: B-10 blocks are embedded with
+bge-m3 in the stored shape (heading path, newline, text) and ranked by cosine similarity together
+with the stored vectors of the six other pages, which are not changed. No database write, no chunk
+id change, no gold edit. Sealed items are never read (the script stops if one is selected). The items
+are the answerable items of dev-b and original dev: 59 eligible, 10 from B-10 (G-B10-001 to -008,
+-010, -013; G-B10-009, -011 and -012 are sealed).
+
+**Measures.** hit@5 is section level: a top-5 entry that contains a gold section counts, so a merged
+block counts for every section it contains. All-gold@5 counts distinct gold texts as before. Where a
+block boundary moved (B-10 only), a gold chunk counts as found when a top-5 block holds at least half
+of its characters. Latency is not measured: the change is at index time and the query path is the same.
+
+**Gates. If any fails the result is not valid and is reported, not interpreted.**
+- G0: the stored-chunk baseline reproduces Appendix D (dev-b hit@5 24, all-gold@5 22; original dev 30
+  and 27), and R0 (B-10 standard chunks re-embedded in the trial) matches that baseline on every item,
+  so the embedding path in the trial is the same as the stored one.
+- G1: the standard chunker reproduces every B-10 gold chunk id.
+- G2: `verify_blocks` finds no problem: every merged block is the page text in order, every other
+  block is an exact slice, and no character of a kept section is missing from every block.
+
+**Rule (fixed now; it is not changed after the run).** T1 passes only if all hold:
+- R1: B-10 items: net all-gold@5 gain of at least 2, with at most 1 newly incomplete item.
+- R2: hit@5 is not lower on any of the seven pages.
+- R3: at most 1 item on the other six pages becomes incomplete.
+
+**Diagnostics, reported and not judged.** M (packing, cover block kept), D (standard chunks, cover
+block left out), Z (T1 plus every other page's cover block left out). They say which part of T1 did
+what. They cannot rescue a failed T1.
+
+**What happens next.**
+- T1 passes: the same method is tried on one more page (the one with the most failing items), each
+  with its own rule committed first, before any step toward adoption. Adoption would also need a
+  decision on chunk ids (a merged block covers several sections, and `section_id` in metrics.py and
+  `CHUNK_ID_RE` in gold.py assume one), a gold migration, re-embedding, the full rule of section 5 and
+  a new sealed hold-out run.
+- T1 fails: the result is recorded here and re-chunking is closed for the current gold set. T2 (an
+  embed-only generated context line) is not run in this slice; it would be designed after T1's result,
+  with its own rule.
+
+**Expected outcome and limits.** The expected gain is small: G-B10-005 should be fixed if the merged
+2.4.2 block ranks in the top 5; G-B10-013 also needs an Annex 2 chunk this trial does not change, and
+G-B10-001 is a definitions section of 5,512 characters that is also left to the standard chunker.
+Ten B-10 items give little power: one or two items are within noise, as in Appendix D. The gold items
+and the pre-grades are the assistant's, accepted by the owner without an independent reviewer. The
+evidence applies to one page, dense bge-m3 and k = 5.
+
+## Appendix L: result of the B-10 re-chunking trial T1 (2026-11-29)
+
+Run: `rechunk_trial_b10.py`, gold v4, dev-b and original dev (59 eligible items, 10 from B-10), dense
+bge-m3 top 5, B-10 re-cut in memory, other pages as stored. Gates G0 (baseline reproduced: dev-b
+24 and 22, original dev 30 and 27; the control R0 matched the stored result on every item), G1 and G2
+(the script stops if either fails) all held.
+
+**A lapse in the order of steps.** Appendix K was written and delivered before the run, but it was not
+committed before it: its script stopped because Appendix J (the Phase 3b close-out) had not been
+merged yet, and the run went ahead. The rule text was not changed after the run and the outcome is a
+failure, so the lapse did not favour the candidate. It is recorded because the order is the point of
+fixing a rule first. Later trial scripts check that the design is committed before they run.
+
+| Variant | B-10 fixed | B-10 broken | Net | Other pages | hit@5 (B-10) | Judged |
+|---|---|---|---|---|---|---|
+| T1 (packed, B-10 cover block out) | G-B10-005 | none | +1 | no change | 9 to 10 | R1 not met (needs net 2) |
+
+R2 (hit@5 not down on any page) and R3 (other pages) were met. **Verdict: T1 does not pass.** By
+Appendix K, re-chunking is closed for the current gold set: it is not extended to other pages and not
+adopted. `rc-1` is unchanged.
+
+**What the output shows** (ids and ranks only):
+- Packing did what it was built for. G-B10-005 went from 0 of 4 gold texts to 4 of 4: the merged
+  s044 to s048 block ranked second. Nothing else on B-10 or on the six other pages became incomplete.
+- G-B10-001 and G-B10-013 did not move, as expected: they need the 5,512-character definitions chunk
+  and an Annex 2 chunk, both left to the standard chunker.
+- Diagnostic M (packing, cover block kept) gave the same result as T1, so the packing did all the
+  work. Diagnostic D (cover block out, no packing) changed nothing: dropping B-10's cover block freed
+  a slot on G-B10-005, -013 and -001 but no gold chunk took it.
+- The `s000` entries in the earlier lists were partly B-10's own cover block (confirmed for these three
+  items) and partly other pages' cover blocks. Diagnostic Z (every page's cover block out) shows that
+  cover blocks of other pages appear in the T1 top 5 of at least 15 items. Z moved G-E21-005 and
+  G-E23-008, two items that were missed in the baseline, to a hit at 5, but neither became complete,
+  and it broke G-E23-001, whose gold chunk is the E-23 cover block itself. Cover blocks carry real
+  answers (publication details), so dropping them is wrong as a blanket rule.
+
+**Read with care.** One item moved, on one page, out of 10 B-10 items: the rule asked for two, and one
+item is within the noise of Appendix D. A fair reading is that packing is safe (no item broken on 59)
+and fixes the case it targets, but this trial does not show a gain large enough to adopt it. Whether
+cover-block crowding is worth a candidate of its own (keep the blocks, rank them only for
+metadata questions) is open; it would need its own design and rule, and it runs against D-8 unless the
+owner decides otherwise. The limits of Appendix K stand.

@@ -1,6 +1,6 @@
 # Documentation index
 
-Project: **bfs-reg-copilot**. Document set version 0.5, dated 2026-11-29. Phases 0 to 2 complete; the Phase 3 experiments and the hold-out are finished and the Gate 4 decision is open.
+Project: **bfs-reg-copilot**. Document set version 0.6, dated 2026-11-29. Phases 0 to 2 complete; the Phase 3 experiments, the hold-out and Phase 3b (retrieval) are finished: `rc-1` stays, and the Phase 4 decision is open.
 
 ## How to use this set
 
@@ -30,7 +30,7 @@ values: **Draft** (written, not yet reviewed), **In review**, **Accepted**, **Su
 | 19 | [Evaluation in CI](19-ci-evaluation.md) | What the CI evaluation checks, and what it cannot | 3 | Accepted |
 | 20 | [Gate 3: Phase 2 review](20-gate-3-phase-2-review.md) | Whether Phase 3 may start | 3 | In review |
 | 21 | [Running an experiment](21-running-experiments.md) | How a Phase 3 change is tested and compared against the baseline | 4 | Accepted |
-| 22 | [Phase 3b: retrieval](22-phase-3b-retrieval.md) | Whether and how retrieval is improved before Phase 4, with evidence that can measure it | 4 | Draft |
+| 22 | [Phase 3b: retrieval](22-phase-3b-retrieval.md) | Whether and how retrieval is improved before Phase 4, with evidence that can measure it | 4 | Accepted |
 | ADR | [Architecture decision records](adr/README.md) | Why the stack is what it is, and what we rejected | 0 | Accepted |
 
 Machine-readable governance lives in [`../data/sources/register.yaml`](../data/sources/register.yaml)

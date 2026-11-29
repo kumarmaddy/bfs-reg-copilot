@@ -231,10 +231,10 @@ reports hit@5, hit@10 and all-gold@5 on dev-b and on the original dev set, ids a
 reads dev-b and original dev from the lineage file and refuses a sealed id. The full pipeline run of
 `rc-1` on dev-b follows, with the settings of the confirming run, and then grading.
 
-## Appendix D: step 3b.2 retrieval baseline of rc-1 (2026-11-29)
+## Appendix D: step 3b.2 baseline of rc-1 on dev-b and original dev (2026-11-29)
 
-Dense bge-m3, top 5, from `retrieval_baseline_3b2.py` on gold v4 (no answer model, sealed items
-never touched; ids and ranks only in the output).
+**Retrieval only** (`retrieval_baseline_3b2.py`, dense bge-m3, top 5, no answer model, sealed items
+never touched; ids and ranks only in the output):
 
 | Set | Items | hit@5 | hit@10 | all-gold@5 |
 |---|---|---|---|---|
@@ -242,13 +242,58 @@ never touched; ids and ranks only in the output).
 | Original dev | 32 | 30 | 31 | 27 of 31 (1 item has more than 5 gold texts) |
 
 - dev-b not retrieved in the top 5: G-B10-005, G-E23-003, G-E23-008 (formerly hold-out) and
-  G-RBA-011 (new, cross-section).
-- dev-b retrieved but incomplete: G-CPR-010, G-B10-013 (both new).
+  G-RBA-011 (new, cross-section). Incomplete: G-CPR-010, G-B10-013 (both new).
 - Original dev not retrieved: G-E21-005, G-STR-003. Incomplete: G-B10-001, G-RBA-004.
 - Pattern (a reading of the ids, not a proven cause): the failing dev-b items span several sections
-  (G-B10-005, G-E23-008, G-RBA-011, G-B10-013, G-CPR-010 needs a second chunk of its section) or are a
-  short generic question (G-E23-003). The 17 single-section items written for 3b.1 all retrieved.
-  Two of the four dev-b misses and one of the two original-dev misses are within the top 10, so
-  reranking has something to recover; the rest need a different lever.
-- Full-pipeline run of `rc-1` on dev-b (M1, M2, M5, p95) is step 3b.2 part 2. Its figures are the
-  reference for rules 3 and 4 and are added to this appendix.
+  or are a short generic question (G-E23-003). The 17 single-section items written for 3b.1 all
+  retrieved. Two of the four dev-b misses and one of the two original-dev misses are within the top
+  10.
+
+**Full pipeline** (run `20261129T021258Z-baseline-dev`, `rc-1` settings, 40 dev-b items, guard on,
+gold v4 hash `9b02b2962a14`, commit `6424678` marked dirty by an ignore-file change and a tracked
+output file, not by code):
+
+| Measure | dev-b result |
+|---|---|
+| M1 | 17 of 28 = 61% (95% CI 42% to 76%) |
+| M2 | 9 of 9 |
+| Over-refusal | 1 of 28 |
+| M4 hit@5 | 24 of 28 (the same as the retrieval-only run) |
+| M5 | 0 of 55 |
+| M8 | 3 of 3 |
+| Latency | p50 11.46 s, p95 18.27 s |
+| Guard withheld, errors | 0, 0 |
+
+These are the reference figures for rules 3 and 4 of section 5.
+
+**Grading.** The 21 new grades are the assistant's pre-grades, to be accepted by the owner; no
+independent review. 5 grades were carried from the 2026-11-28 hold-out run (unchanged answers).
+A key point counted as hit when the answer states its gist without detail. Five passes depend on
+that reading (G-B10-008, G-B13-009, G-CPR-011, G-E23-013, G-STR-007): if detail were required, M1
+would be 12 of 28. The same standard must be used when a candidate is graded.
+
+## Appendix E: candidate list revised (2026-11-29)
+
+**Correction.** The candidate table in section 3 lists a cross-encoder reranker as untried. It was
+tried in Phase 2 (doc 20, experiment 3.5): bge-reranker-v2-m3 over a hybrid pool of 35 put every gold
+chunk in the top 5 for 25 of 32 dev items against 27 for dense, so it was dropped. It helped only at
+a deeper cut (29 at k = 8). It orders by how directly a chunk answers the question and so loses the
+supporting chunks of multi-chunk answers, which is the kind of question that fails here.
+
+**Revised order.**
+1. **A0, exact-duplicate collapse** (Appendix B). Unchanged. It removes a real defect, but the dev-b
+   misses are not duplicates, so A0 alone is not expected to reach the gain required by rule 1. It is
+   measured alone as a diagnostic, because it is cheap.
+2. **A1, same-section neighbour pull (new).** Several incomplete items have all gold chunks in one
+   section: G-CPR-010 (s006 c000 and c001, ranks 6 and 2), G-B10-001 (s004 c001 and c002, ranks 11
+   and 2), G-RBA-004 (s028 c000 and c002, ranks 6 and 1). When a section's chunk is retrieved, its
+   neighbours in the same section are candidates for the remaining slots, ahead of low-ranked hits
+   from other sections. No re-embedding, no change to chunk ids, no extra model. Risk: it can push
+   out a correct lower-ranked hit; rules 1 and 2 count that. The exact design is written and committed
+   before the run. A0 and A1 form one candidate, "A0+A1", judged by section 5.
+3. **Reranker (old A).** Only as a variant with its own pre-registered rule, for example a deeper cut
+   chosen in advance, and only if A0+A1 fails. Doc 20 already says a different pool, cut or model
+   would be a new experiment.
+4. **B, query rewriting; C, re-chunking.** Unchanged; C stays last. The misses that span many
+   sections (G-B10-005, G-E23-008, G-RBA-011) are the strongest case for C or B, and may be beyond
+   what any change here can fix; that outcome is a valid result of this phase.

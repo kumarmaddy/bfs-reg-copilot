@@ -1234,8 +1234,7 @@ Even on the most favourable reading of the borderline rows, M6 is below 90 perce
 - Consequence: these are an assistant's labels endorsed by one person, not independent human labels.
   Doc 02 treats human labels as the reference. M6 is therefore reported as provisional, and the
   judge test in the rule is **not run**: checking a judge against labels that came from a model
-  would be circular. Open item: an independent owner review of at least the 15 marked rows and the
-  8 unsupported rows before M6 is quoted outside this project.
+  would be circular. Closed by the owner's decision of 2026-11-27: no independent review will be done. M6 is reported as provisional and is not to be quoted as a human-labelled figure.
 
 ### Unsupported answers (reference run)
 
@@ -1278,7 +1277,7 @@ cross-reference (F-17), a dropped condition (F-12), and wording that goes slight
 ### Decisions this record needs from the owner
 
 1. Accept M6 as a documented gap alongside M1 for Gate 4, or open a faithfulness experiment first.
-2. Decide when the independent review of the labels happens.
+2. Closed: the owner decided on 2026-11-27 that there will be no independent review of the labels.
 
 ## Experiment 3.11: faithfulness prompt (v3), plan and pre-registered rule
 

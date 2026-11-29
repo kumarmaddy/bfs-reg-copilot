@@ -1,6 +1,6 @@
 # Documentation index
 
-Project: **bfs-reg-copilot**. Document set version 0.4, dated 2026-11-23. Phases 0 and 1 complete; Phase 2 (baseline RAG and evaluation) in progress.
+Project: **bfs-reg-copilot**. Document set version 0.5, dated 2026-11-29. Phases 0 to 2 complete; the Phase 3 experiments and the hold-out are finished and the Gate 4 decision is open.
 
 ## How to use this set
 
@@ -19,10 +19,10 @@ values: **Draft** (written, not yet reviewed), **In review**, **Accepted**, **Su
 | 08 | [Gate 0 and 1 checklist](08-gate-0-1-checklist.md) | Whether Phase 1 may start | 0, 1 | Accepted |
 | 09 | [Data-quality checks](09-data-quality-checks.md) | What must be true of every chunk before it is used | 2 | Accepted |
 | 10 | [Running the ingest DAG](10-orchestration.md) | How to run and verify the Airflow pipeline | 2 | Accepted |
-| 11 | [Gate 2: Phase 1 review](11-gate-2-phase-1-review.md) | Whether Phase 2 may start | 2 | Draft |
-| 12 | [Gold set](12-gold-set.md) | What M1 and M2 are measured on, and its limits | 3 | Draft |
-| 13 | [Evaluation harness](13-evaluation-harness.md) | How answers are scored, and what a person must grade | 3 | Draft |
-| 14 | [Database](14-database.md) | How to run the local database, the schema, and what loading does | 3 | Draft |
+| 11 | [Gate 2: Phase 1 review](11-gate-2-phase-1-review.md) | Whether Phase 2 may start | 2 | Accepted |
+| 12 | [Gold set](12-gold-set.md) | What M1 and M2 are measured on, and its limits | 3 | Accepted |
+| 13 | [Evaluation harness](13-evaluation-harness.md) | How answers are scored, and what a person must grade | 3 | Accepted |
+| 14 | [Database](14-database.md) | How to run the local database, the schema, and what loading does | 3 | Accepted |
 | 15 | [Retrieval](15-retrieval.md) | The three retrievers, how to try them, and the rule for adopting hybrid | 3 | Draft |
 | 16 | [Generator](16-generator.md) | How the baseline answers, how to run it, and how to read the first results | 3 | Draft |
 | 17 | [Baseline v1 record](17-baseline-v1.md) | The first measured M1, M2, M4 and M5 on dev, and what to compare later changes against | 3 | Draft |

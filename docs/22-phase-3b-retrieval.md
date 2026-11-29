@@ -670,3 +670,55 @@ written after the baseline ranks and B's failure pattern were known. The gold it
 are the assistant's, accepted by the owner without an independent reviewer; 59 items leave a swing of
 one or two items inside the noise; the evidence applies to 7 pages, dense bge-m3, k = 5, and a
 generator that sees one chunk and its heading path, not the page.
+
+## Appendix N: result of candidate T2, offline stage (2026-11-29)
+
+Run: `context_trial_t2.py`, gold v4, dev-b (28 answerable) and original dev (32), dense bge-m3 top 5,
+all 624 chunks embedded in memory with and without the generated line, design exactly as in Appendix M
+(committed before the run, commit `cb8175c`; the script refused to start once, before that commit, and
+did not run again until the commit existed). All gates held: the stored-chunk baseline reproduced
+Appendix D (dev-b 24 and 22; original dev 30 and 27), the control R0 matched it on every item, the
+rebuilt chunks equalled the stored chunks (G1), and 624 of 624 lines were usable (G3).
+
+One implementation fault, no change to the design: the first scoring attempt sent all 1,248 texts to
+Ollama in a single request and was refused (HTTP 400) after generation had finished. It was re-run with
+the embedding sent in batches of 16, as the project's indexer does. The generated lines (prompt `c1`,
+qwen2.5:7b, temperature 0) were reused from the cache; batching does not change the vectors.
+
+| Variant | Fixed | Broken | Net all-gold@5 | hit@5 dev-b | hit@5 orig. dev | Offline stage |
+|---|---|---|---|---|---|---|
+| T2 (context line, embed only) | G-CPR-010, G-B10-001, G-RBA-004 | G-B13-004, G-CPR-011, G-STR-006 | 0 | 25 (up 1) | 30 (=) | not met (rule 1) |
+
+**Verdict.** Not adopted. Rule 1 needs a net gain of 3 with at most 1 newly incomplete item (here net 0,
+3 broken). Rule 2 was met (hit@5 not down on either set; the +1 on dev-b is a B-10 item). By Appendix M
+T2 is closed: no second prompt, no other model, no different line length or position. `rc-1` is unchanged.
+
+**The generated lines.**
+- Words of a line found in neither the passage nor its heading path: 17% on average, 101 lines over 30%.
+  Ignoring word endings (a diagnostic added after seeing the first figure) it is 10% and 39 lines. About
+  half of the gap is endings (assess, assessing); most of the rest is generic words ("must" in 96 lines,
+  "requires", "applicable"), not new facts.
+- The worst lines were glossary windows. The standard cut of the FINTRAC glossary holds about ten terms;
+  the model wrote one line about one of them, and some of those lines state content that is not in the
+  passage (a definition of "casino", a line on virtual currency registration). So the instruction to use
+  only the passage's words was followed in most lines and not in the glossary windows, where the
+  structure leaves nothing coherent to summarise.
+
+**What the output shows** (ids and ranks only):
+- T2 changed the top 5 of 55 of the 60 items, so it is a large perturbation with no net effect.
+- The fixes are mostly neighbours of the same section rising: G-B10-001 gained the second part of the
+  definitions section (s004:c002), G-RBA-004 gained two more chunks of s028, and G-CPR-010 gained a
+  neighbouring chunk. The breaks are the reverse: in G-CPR-011 a neighbouring chunk (s006:c000) replaced
+  a gold section (s007); in G-B13-004 the second gold chunk (s048) left the top 5 and B-13's cover block
+  entered.
+- Cover blocks (`s000`) took 31 of the 300 top-5 slots against 22 for the stored chunks: the lines made
+  the crowding of Appendix L worse, not better.
+- The same few items flip under every candidate of this phase. G-CPR-011 was broken by A0+A1, by B and by
+  T2; G-RBA-004 was fixed by all three; G-CPR-010 by two of them; G-E21-002 was broken by two. Their gold
+  chunks sit at the edge of the top 5, so any change of ranking flips them. That is a reason to read a
+  net gain of one or two items as noise, and a reason the rule asked for three.
+
+**Phase 3b candidates, all of them.** Hybrid fusion and the reranker (Phase 2), A0, A0+A1, B, the packing
+trial T1 (Appendices K and L) and T2 were each judged by a rule fixed before the run. None was adopted.
+Packing fixed one item without harm; no candidate reached the rule. The limit of the current evidence is
+documented in Appendices J and L.

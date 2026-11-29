@@ -1,8 +1,8 @@
 # 22. Phase 3b: retrieval
 
-Status: **Draft**, decided by the owner on 2026-11-29. This phase sits between Phase 3 and Phase 4.
-It has its own pre-registered rules; none of the numbers in section 5 are final until step 3b.3
-is committed.
+Status: **Closed on 2026-11-29: no retrieval change adopted, `rc-1` stays** (Appendix J). Decided by
+the owner on 2026-11-29; it sat between Phase 3 and Phase 4. The rules in section 5 were fixed at
+step 3b.3 before any candidate was built.
 
 ## 1. Why this phase exists
 
@@ -394,3 +394,83 @@ passes, a full-pipeline run on dev-b follows for rules 3 and 4, then the sealed 
 **If it fails.** Phase 3b closes: `rc-1` stays, and the limit and everything tried (reranker in Phase
 2, A0, A0+A1, B) are documented, then the Phase 4 decision follows. No second attempt with changed
 numbers.
+
+## Appendix I: result of candidate B, offline stage (2026-11-29)
+
+Run: `retrieval_candidate_b_3b4.py`, gold v4, dev-b (28 answerable) and original dev (32), dense
+bge-m3 top 5, `qwen2.5:3b` rewrite with prompt `r1`, 20 results per search fused by reciprocal rank;
+design exactly as in Appendix H (committed before the run). The baseline reproduced the recorded
+figures. No rewrite fell back to the original wording.
+
+| Variant | Fixed | Broken | Net all-gold@5 | hit@5 dev-b | hit@5 orig. dev | Added p50 / p95 | Offline stage |
+|---|---|---|---|---|---|---|---|
+| B (rewrite + fuse) | G-STR-003, G-RBA-004 | G-E21-002, G-CPR-011, G-STR-001 | -1 | 23 (down 1) | 30 (=) | 0.95 s / 1.22 s | not met (rules 1 and 2) |
+
+**Verdict.** Not adopted. Rule 1 needs a net gain of 3 with at most 1 newly incomplete item (here net
+-1, 3 broken); rule 2 fails because hit@5 on dev-b fell from 24 to 23. Latency was acceptable (rule 5,
+retrieval part). By Appendix H the stage is not repeated and no full-pipeline run is made.
+
+**What the output shows** (item ids and the rewritten queries only):
+- It fixed the kind of gap it was meant for. G-STR-003 ("tell its client", where the text says
+  "inform" and "tip off") was retrieved once the rewrite used "disclose"; G-RBA-004 gained its second
+  chunk.
+- A small model that sees no corpus also adds wording the text does not use, and the fusion then
+  lets that wording displace a good original hit: "define critical operations" became "criteria
+  outlined for critical operations" (G-E21-002 lost its chunk); a CPR training question gained "OSFI
+  and FINTRAC" (G-CPR-011 lost a chunk); "threshold ... how does it differ" became "thresholds and
+  criteria comparison" (G-STR-001 lost a chunk).
+- The two hardest items did not move: G-E23-003 ("How does E-23 define a model?") and G-RBA-011 (an
+  abstract multi-part question) were rewritten into near copies of the original.
+
+## Appendix J: close-out of Phase 3b (2026-11-29)
+
+**Outcome: no retrieval change is adopted. `rc-1` stays (qwen2.5:7b, prompt v1, dense top 5, guard
+on). There is no `rc-2`.** This is the exit the plan allowed.
+
+| Change | Evidence | Result |
+|---|---|---|
+| Fulltext, hybrid fusion (doc 15) | Phase 2 | Did not meet its rule |
+| Cross-encoder reranker over a hybrid pool (doc 20, 3.5) | Phase 2, 32 dev items | All-gold@5 25 against 27 for dense; helps only at k = 8 |
+| A0, collapse exact duplicates | Appendix G, 59 items | No effect on any item |
+| A0+A1, plus same-section pull | Appendix G | Net 0, hit@5 on dev-b down 1 |
+| B, query rewriting (3b model) | Appendix I | Net -1, hit@5 on dev-b down 1 |
+| C, re-chunking | Not tried | See below |
+
+**What this phase established.**
+- Evidence that can measure retrieval now exists: gold v4 (116 items), dev-b (40 items, 28 answerable)
+  with `rc-1` baselines for retrieval (hit@5 24 of 28, all-gold@5 22 of 28) and for the full pipeline
+  (M1 17 of 28, M2 9 of 9, M5 0, p95 18.27 s), plus original dev unchanged.
+- The failures that remain are questions that need several sections (G-B10-005, G-E23-008,
+  G-RBA-011, G-B10-013) or that are short and generic (G-E23-003), plus a few that miss one chunk.
+  Single-section questions with specific wording retrieve; the 17 such items written for 3b.1 all
+  did.
+- At k = 5, each change tried fixed some items and broke others. Reordering (A1, the reranker) and
+  re-wording (B) both move failures between items instead of adding context, and more context at
+  k = 8 was already shown to hurt the generator (doc 20, 3.1). None of them nets a gain under the
+  rule fixed beforehand.
+- The retrieval limit is therefore documented rather than removed. It is not the only limit: in the
+  hold-out and M6 work most unsupported answers were generation errors (doc 20), and the targets M1
+  of 90% and M6 of 90% stay unmet, as already recorded.
+
+**Not done, and why.** Re-chunking (C) was not tried. The misses are not caused by chunk size on the
+evidence we have (they span sections or differ in wording), it would change every chunk id and
+require migrating all gold references and a full re-embed, and the two cheaper changes that touch
+the same slots did not help. It stays an option for a later phase if the corpus, the chunker or the
+question mix changes, and would need its own rule committed first.
+
+**Sealed set.** The new sealed hold-out (28 items: 20 answerable, 6 refusal, 2 adversarial) was never
+retrieved against or run. It stays sealed for the next release candidate (D-10), which is run on it
+once.
+
+**Limits of this evidence.**
+- 28 answerable items on dev-b. One or two items are noise; the rules asked for three.
+- The author and reviewer are the same people as for earlier sets, there was no independent reviewer,
+  and the grades are the assistant's pre-grades accepted by the owner. A key point counted as hit when
+  its gist was present; five dev-b passes depend on that (Appendix D).
+- The designs of A0+A1 and B were written after the baseline ranks were seen. The design commits
+  (A0+A1: `cb253c0`, B: `44cf9c1`) came before the runs, and no number was changed after a run.
+- The evidence applies to this corpus of seven pages, dense bge-m3 and k = 5.
+
+**Next.** The Phase 4 decision follows. Open items that matter for it: the licence and model-risk
+review of the generator (RAID I-14), the M1 and M6 gaps stated above, and the Ollama serving settings
+used for latency figures (doc 21; keeping models loaded changes cold-start but not the figures here).

@@ -1534,7 +1534,7 @@ nothing was changed after seeing it.
 | M8 adversarial | 1 of 1 | too few items | n/a | 3 of 3 |
 
 p50 9.71 s, p95 19.48 s (above target, as on dev). Guard withheld 0 answers. Gold v3 gives the same
-figures as gold v2 on this split. Grades are the assistant's pre-grades `[owner to confirm]`.
+figures as gold v2 on this split. Grades are the assistant's pre-grades, accepted by the owner on 2026-11-29 (no independent review).
 
 ### Reading
 

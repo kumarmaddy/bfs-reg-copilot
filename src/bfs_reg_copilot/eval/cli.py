@@ -103,6 +103,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="withhold uncited answers and answers that repeat the rules (baseline only; recorded)",
     )
     run.add_argument(
+        "--retrieval",
+        default="dense",
+        choices=["dense", "dedupe", "dedupe-pull"],
+        help="retrieval for `baseline`: dense is rc-1; the others are Phase 3b candidates (doc 22)",
+    )
+    run.add_argument(
         "--no-think",
         action="store_true",
         help="ask a reasoning model not to think first (recorded in the run's settings)",
@@ -220,6 +226,9 @@ def _run(gold: GoldSet, args: argparse.Namespace) -> int:
     if args.guard and args.pipeline != BASELINE:
         print("ERROR --guard works only with `--pipeline baseline`")
         return EXIT_INVALID
+    if args.retrieval != "dense" and args.pipeline != BASELINE:
+        print("ERROR --retrieval works only with `--pipeline baseline`")
+        return EXIT_INVALID
     if args.pipeline == BASELINE:
         return _run_baseline(gold, args, split)
     return _finish_run(gold, args, split, DOUBLES[args.pipeline](gold))
@@ -259,6 +268,7 @@ def _run_baseline(gold: GoldSet, args: argparse.Namespace, split: Split) -> int:
                 False if args.no_think else None,
                 args.max_answer_tokens or MAX_ANSWER_TOKENS,
                 args.guard,
+                args.retrieval,
             )
             pipeline.check_ready()
         except GatewayError as exc:

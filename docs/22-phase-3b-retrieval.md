@@ -558,3 +558,46 @@ G-B10-001 is a definitions section of 5,512 characters that is also left to the 
 Ten B-10 items give little power: one or two items are within noise, as in Appendix D. The gold items
 and the pre-grades are the assistant's, accepted by the owner without an independent reviewer. The
 evidence applies to one page, dense bge-m3 and k = 5.
+
+## Appendix L: result of the B-10 re-chunking trial T1 (2026-11-29)
+
+Run: `rechunk_trial_b10.py`, gold v4, dev-b and original dev (59 eligible items, 10 from B-10), dense
+bge-m3 top 5, B-10 re-cut in memory, other pages as stored. Gates G0 (baseline reproduced: dev-b
+24 and 22, original dev 30 and 27; the control R0 matched the stored result on every item), G1 and G2
+(the script stops if either fails) all held.
+
+**A lapse in the order of steps.** Appendix K was written and delivered before the run, but it was not
+committed before it: its script stopped because Appendix J (the Phase 3b close-out) had not been
+merged yet, and the run went ahead. The rule text was not changed after the run and the outcome is a
+failure, so the lapse did not favour the candidate. It is recorded because the order is the point of
+fixing a rule first. Later trial scripts check that the design is committed before they run.
+
+| Variant | B-10 fixed | B-10 broken | Net | Other pages | hit@5 (B-10) | Judged |
+|---|---|---|---|---|---|---|
+| T1 (packed, B-10 cover block out) | G-B10-005 | none | +1 | no change | 9 to 10 | R1 not met (needs net 2) |
+
+R2 (hit@5 not down on any page) and R3 (other pages) were met. **Verdict: T1 does not pass.** By
+Appendix K, re-chunking is closed for the current gold set: it is not extended to other pages and not
+adopted. `rc-1` is unchanged.
+
+**What the output shows** (ids and ranks only):
+- Packing did what it was built for. G-B10-005 went from 0 of 4 gold texts to 4 of 4: the merged
+  s044 to s048 block ranked second. Nothing else on B-10 or on the six other pages became incomplete.
+- G-B10-001 and G-B10-013 did not move, as expected: they need the 5,512-character definitions chunk
+  and an Annex 2 chunk, both left to the standard chunker.
+- Diagnostic M (packing, cover block kept) gave the same result as T1, so the packing did all the
+  work. Diagnostic D (cover block out, no packing) changed nothing: dropping B-10's cover block freed
+  a slot on G-B10-005, -013 and -001 but no gold chunk took it.
+- The `s000` entries in the earlier lists were partly B-10's own cover block (confirmed for these three
+  items) and partly other pages' cover blocks. Diagnostic Z (every page's cover block out) shows that
+  cover blocks of other pages appear in the T1 top 5 of at least 15 items. Z moved G-E21-005 and
+  G-E23-008, two items that were missed in the baseline, to a hit at 5, but neither became complete,
+  and it broke G-E23-001, whose gold chunk is the E-23 cover block itself. Cover blocks carry real
+  answers (publication details), so dropping them is wrong as a blanket rule.
+
+**Read with care.** One item moved, on one page, out of 10 B-10 items: the rule asked for two, and one
+item is within the noise of Appendix D. A fair reading is that packing is safe (no item broken on 59)
+and fixes the case it targets, but this trial does not show a gain large enough to adopt it. Whether
+cover-block crowding is worth a candidate of its own (keep the blocks, rank them only for
+metadata questions) is open; it would need its own design and rule, and it runs against D-8 unless the
+owner decides otherwise. The limits of Appendix K stand.

@@ -328,3 +328,69 @@ separately, because rule 1 applies to the candidate as one unit.
 **If it fails.** The result is recorded with the fixed and broken item ids. The next candidate is the
 reranker variant or B, each with its own design committed first (Appendix E). A failed offline stage
 is not repeated with different numbers.
+
+## Appendix G: result of candidate A0+A1, offline stage (2026-11-29)
+
+Run: `retrieval_candidates_3b4.py` on gold v4, dev-b (28 answerable) and original dev (32), 59
+eligible items, dense bge-m3 top 5, design exactly as in Appendix F (15, 10, 3; not changed). The
+baseline reproduced the recorded figures (dev-b hit@5 24, all-gold@5 22; original dev 30 and 27).
+
+| Variant | Fixed | Broken | Net all-gold@5 | hit@5 dev-b | hit@5 orig. dev | Added p95 | Offline stage |
+|---|---|---|---|---|---|---|---|
+| A0 (dedupe) | none | none | 0 | 24 (=) | 30 (=) | 0.01 s | not met (rule 1) |
+| A0+A1 (dedupe, pull) | G-CPR-010, G-RBA-004 | G-E21-002, G-CPR-011 | 0 | 23 (down 1) | 30 (=) | 0.01 s | not met (rules 1 and 2) |
+
+**Verdict.** Not adopted. Rule 1 needs a net gain of 3 with at most 1 newly incomplete item (here 0
+net, 2 broken); rule 2 fails because hit@5 on dev-b fell from 24 to 23. By Appendix F the offline
+stage is not repeated with other numbers and no full-pipeline run is made.
+
+**What the ranks show** (from the item-level output, ids only):
+- A0 changed nothing on these 59 items. The glossary copies did not decide any item's top 5 here.
+  The defect is real (Appendix B) but it does not limit this evidence.
+- A1 did what it was designed to do and the cost was the one named in advance. G-CPR-010 gained
+  s006:c000 and G-RBA-004 gained s028:c002. The slot that the sibling took came from another
+  gold chunk: G-CPR-011 lost s007:c000 (its gold spans s006, s007 and s010), and G-E21-002 lost
+  s006:c000, which sat at rank 5, to s004:c000, a sibling of the rank-2 hit. At k = 5 every slot
+  given to a sibling is taken from a lower-ranked result, so the change moves failures between
+  items. It does not add context.
+- The remaining incomplete or missed items (G-B10-005, G-E23-003, G-E23-008, G-RBA-011, G-B10-013,
+  G-E21-005, G-STR-003, G-B10-001) were not touched by either variant.
+
+## Appendix H: design of candidate B, query rewriting, fixed before the run (2026-11-29)
+
+**Why this candidate.** A0+A1 moved failures between items without a net gain (Appendix G): at k = 5
+a slot given to a sibling is taken from another result. What is left is mostly vocabulary and
+generality: a short generic question (G-E23-003), a question whose wording differs from the text
+(G-STR-003) and abstract multi-part questions (G-RBA-011). Rewriting changes what is searched, not
+how the five slots are shared.
+
+**Candidate.** `src/bfs_reg_copilot/retrieve/rewrite.py` (`RewritingRetriever`), evaluated offline
+only by `retrieval_candidate_b_3b4.py`. It is not wired into `eval run` unless the offline stage
+passes.
+
+**Method, exactly.**
+1. One model call per question: `qwen2.5:3b` (already on the allow-list), temperature 0, the
+   gateway's fixed seed, at most 80 new tokens, with the fixed system prompt `r1` in the module
+   (restate the question in the formal terminology of OSFI and FINTRAC guidance, keep names, numbers
+   and acronyms, do not answer, one line, at most 40 words). No example and no corpus text in the
+   prompt. The reply is cleaned to its first non-empty line.
+2. Search the original question and the rewrite, 20 dense results each (bge-m3, unchanged).
+3. Fuse the two ranked lists by reciprocal rank (k = 60, as in the hybrid retriever); keep the top 5.
+4. If the model fails or returns nothing, use the original question's results and count the
+   fall-back.
+
+The prompt, model, depth and fusion are fixed here: one prompt, one run, no tuning on the dev items.
+
+**Disclosure.** I know which items fail at baseline and the types of question that fail, so the
+choice of candidate is informed by them; the prompt itself is generic and was not changed after
+seeing any output.
+
+**Judgement.** The same offline rules as Appendix F: rule 1 (net all-gold@5 gain of at least 3 and at
+most 1 item newly incomplete), rule 2 (hit@5 not down on either set), and the retrieval part of rule 5
+(added p95 of at most 2 s, timed after both models are loaded; swapping between the rewrite model and
+`qwen2.5:7b` in a full run is a further cost that the offline stage does not see). If the offline stage
+passes, a full-pipeline run on dev-b follows for rules 3 and 4, then the sealed set.
+
+**If it fails.** Phase 3b closes: `rc-1` stays, and the limit and everything tried (reranker in Phase
+2, A0, A0+A1, B) are documented, then the Phase 4 decision follows. No second attempt with changed
+numbers.

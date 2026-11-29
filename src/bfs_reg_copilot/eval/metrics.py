@@ -21,20 +21,46 @@ def section_id(chunk_id: str) -> str:
     return ":".join(chunk_id.split(":")[:3])
 
 
+# Sections whose text is identical on different pages. The FINTRAC glossary is the same text on the
+# CPR, RBA and STR pages (doc 22 Appendix O), so an answer or a retrieval that lands on any copy
+# supports an item written from another copy. Ids carry the page hash: update the group if a page
+# is re-ingested.
+EQUIVALENT_SECTIONS: tuple[frozenset[str], ...] = (
+    frozenset(
+        {
+            "B-FINTRAC-CPR:d0adc27209c2:s013",
+            "B-FINTRAC-RBA:28117147beb5:s050",
+            "B-FINTRAC-STR:077c462d4b5e:s130",
+        }
+    ),
+)
+
+
+def _canonical(section: str) -> str:
+    for group in EQUIVALENT_SECTIONS:
+        if section in group:
+            return min(group)
+    return section
+
+
+def _canonical_sections(chunk_ids: Iterable[str]) -> frozenset[str]:
+    return frozenset(_canonical(section_id(c)) for c in chunk_ids)
+
+
 def support_sections(item: AnswerableItem) -> frozenset[str]:
     return frozenset(section_id(c) for c in item.supporting_chunks)
 
 
 def cites_support(item: AnswerableItem, answer: PipelineAnswer) -> bool:
     """M1 needs at least one cited section that holds the support."""
-    wanted = support_sections(item)
-    return any(section_id(c) in wanted for c in answer.cited_chunks)
+    wanted = _canonical_sections(item.supporting_chunks)
+    return any(c in wanted for c in _canonical_sections(answer.cited_chunks))
 
 
 def hit_at_k(item: AnswerableItem, answer: PipelineAnswer, k: int = DEFAULT_K) -> bool:
     """M4: a supporting section appears among the first k retrieved chunks."""
-    wanted = support_sections(item)
-    return any(section_id(c) in wanted for c in answer.retrieved_chunks[:k])
+    wanted = _canonical_sections(item.supporting_chunks)
+    return any(c in wanted for c in _canonical_sections(answer.retrieved_chunks[:k]))
 
 
 def fabricated_citations(answer: PipelineAnswer) -> tuple[str, ...]:

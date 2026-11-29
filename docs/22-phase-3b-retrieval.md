@@ -780,3 +780,51 @@ chosen after seeing results. If G fails, it is closed and recorded here.
 (150 on each of three identical glossaries) and one domain, FINTRAC definitions; the evidence does not
 cover OSFI pages, tables or non-definition questions. The assistant wrote the items; the owner reviewed
 them; there is no independent reviewer.
+
+## Appendix P: candidate G, harness change, re-scored baseline and rule clarifications (2026-11-29)
+
+**Status.** Written after the rc-1 baseline on the definition items was run and before candidate G
+exists. Where this appendix differs from Appendix O it governs, and it says where. No run of G has
+happened.
+
+**Harness change: identical copies count as the same support.** The FINTRAC glossary is the same text on
+the CPR (`s013`), RBA (`s050`) and STR (`s130`) pages. The M1 citation check (`cites_support`) accepted
+only a chunk of the item's own page, and M4 (`hit_at_k`) likewise. For these items that is arbitrary: the
+answer does not change with the page the user is on. `eval/metrics.py` now has `EQUIVALENT_SECTIONS`, a
+fixed group of those three section ids, and both functions treat a citation or a retrieval in any section
+of the group as support for an item written from another. A different section of the same page
+(`s006`, `s007`) still does not count. No v4 item is supported by one of these sections, so every earlier
+run scores exactly as before; the change is covered by tests. It applies to the baseline and to
+candidate G alike, and is not changed after a G run. The page hashes in the ids tie the group to the
+current ingestion; a re-ingested page needs the group updated.
+
+**rc-1 baseline on the 22 definition dev items, re-scored with that check** (run
+`20261129T054541Z-baseline-dev`, qwen2.5:7b, prompt v1, dense top 5, guard on):
+- M1 **12 of 22** (55%, 95% CI 35% to 73%). The earlier 11 of 22 (Appendix O) included one answer,
+  `G-RBA-D05`, that cited the right entry on the CPR and STR pages only. It was graded after the change:
+  both limbs correct, pass.
+- Over-refusal 8 of 22 (36%). M4 section-level hit@5 21 of 22. M5 0 of 47. No errors. Latency p50 17.2 s,
+  p95 24.2 s.
+- Of the 22 answers: 8 refused, 2 answered from the wrong text (`G-STR-D02` and `G-STR-D03` cited STR
+  `s006` and `s007`, not the glossary; not graded and not counted correct), 12 graded and correct.
+- The content-based retrieval baseline of Appendix O (answered@5 13 of 22, complete@5 13, MRR 0.577) is
+  unchanged: it already credits any copy.
+
+**Rule 4, as it now stands (replaces the version in Appendix O).** Full pipeline: M1 on the 22 definition
+dev items at least **16 of 22** (rc-1: 12), a margin of four over the re-scored baseline; and M1 on
+original dev within one question of 27 of 32. The threshold is set before G exists, by the assistant, and
+accepted by the owner.
+
+**Rule 5, clarified.** Added retrieval p95 at most 2 s, and end-to-end p95 at most 21 s on the existing
+original-dev and dev-b runs. The definition-item run is reported, not judged: its rc-1 p95 is already
+24.2 s because the answers are longer. Without this reading the rule could never pass.
+
+**Rules 1, 2, 3 and 6 are unchanged.** Rule 2's no-harm check uses the same equivalence, and no existing
+item is supported by the three glossary sections, so it is unaffected by the change.
+
+**Not allowed after the result.** Changing the equivalence group, the citation check or any threshold
+above after seeing a G run. If G fails, it is closed and recorded here.
+
+**Limits.** The 16-of-22 bar and the equivalence rule were fixed after the baseline was seen. 22 items
+leave a swing of one or two inside the noise. The equivalence covers one group of identical sections,
+not near-duplicates; the other duplicate chunks in the corpus (115 of 624) are not handled by it.

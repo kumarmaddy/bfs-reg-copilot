@@ -883,3 +883,70 @@ equivalence group to rescue or to improve G. If a later step fails, G is closed 
 reviewer. The thresholds were set after the baseline was seen. 22 items leave a swing of one or two
 inside the noise, and the one item that fell (`G-STR-D03`) shows the change is not free: a short,
 common-word term can lose rank when its entry is a short chunk among many.
+
+## Appendix R: result of candidate G, full pipeline, and the criterion for the sealed items (2026-11-29)
+
+**What was run.** The chunk set of ADR-0021 (663 chunks: glossary by entry on the CPR page, the RBA and
+STR copies left out) was loaded and embedded in a scratch database `bfs_g`; the live index of rc-1 was
+not touched. Before any answer was generated, retrieval from that database on the 22 definition items
+reproduced the in-memory trial exactly (answered@1 19, answered@5 20, complete@5 20, MRR 0.889, 0 of 110
+top-5 slots in copies). Then the same configuration as rc-1 (qwen2.5:7b, prompt v1, dense top 5, guard on,
+gold v5) ran on the 22 definition dev items, the original dev items and the dev-b items. Only the index
+differs. Answers identical to rc-1's earlier answers carried their grades; 26 answers differed and were
+graded by the assistant's pre-grades accepted by the owner, on the strict reading (two borderline items
+below). The sealed definition items were not read.
+
+**Rules 3 to 5.**
+
+| | rc-1 | G | rule |
+|---|---|---|---|
+| Definition items, M1 | 12 of 22 | **18 of 22** (82%, 95% CI 61% to 93%) | at least 16 |
+| Definition items, over-refusal | 8 of 22 | 1 of 22 | reported |
+| Original dev, M1 | 27 of 32 | **27 of 32** | within one of 27 |
+| Original dev, M2 / M5 | 12 of 12 / 0 | 12 of 12 / 0 of 48 | 12 of 12 and 0 |
+| Dev-b, M1 | 17 of 28 | **17 of 28** | not below rc-1 |
+| Dev-b, M2 / M5 | 9 of 9 / 0 | 9 of 9 / 0 of 57 | no worse |
+| M4 hit@5, original dev / dev-b | 30 of 32 / 24 of 28 | 30 of 32 / 24 of 28 | unchanged |
+| p95 end to end, original dev / dev-b | 18.7 s / 18.3 s | 17.3 s / 19.0 s | at most 21 s |
+| p95, definition items | 24.2 s | 20.9 s | reported, not judged |
+
+Rules 3, 4 and 5 are met. Added retrieval time was not measured on its own: the query and the index type
+are the same and the table is smaller, so it is not expected to rise; the end-to-end p95 moved by -1.4 s
+and +0.7 s against rc-1, inside the run-to-run noise of this machine. `[to verify]` with a direct timing if
+the change is adopted.
+
+**What changed in the answers.** Seven non-definition answers differed from rc-1's (five on original dev:
+`G-CPR-001`, `G-CPR-002`, `G-CPR-004`, `G-STR-004`, `G-STR-006`; two on dev-b: `G-STR-007`, `G-STR-009`), all
+on FINTRAC pages, where the glossary now competes differently for the top five. Their grades left M1
+exactly where it was on both sets, so no non-definition question is better or worse in total. Of the 22
+definition items, 18 were answered correctly, 1 was refused (`G-STR-D06`), 2 were answered from the wrong
+text (`G-STR-D02` "Facts", `G-STR-D03` "Context", whose entries are still not retrieved) and 1 failed the
+rubric on a borderline reading (`G-STR-D10`).
+
+**Borderline gradings, recorded so they are not decided after the next result.** `G-STR-D10` ("immediately"):
+the answer gives the meaning, not that it is the time period for submitting; `G-STR-007` ("as soon as
+practicable"): the third key point is only implied. Both were graded as failures. Crediting them would
+raise M1 by one each (definition items 19 of 22, dev-b 18 of 28) and changes no verdict above.
+
+**Reading.** G turns the better retrieval of the offline stage into correct definition answers (12 to 18
+of 22) without a measurable cost on the 60 existing questions. The evidence is still 22 development
+items written by the assistant, one retriever, one generator, one domain of questions; the sealed items
+are the check that is left.
+
+**Rule 6, criterion fixed now, before the sealed items are opened.** The 8 sealed definition items
+(`G-CPR-D01, D02, D05, D07, D08`; `G-RBA-D02, D06`; `G-STR-D01`) are run twice in one sitting, once on
+rc-1 (the live database) and once on G (`bfs_g`), same configuration as above. This is the one opening
+(D-10); the run is logged in `eval/holdout-log.jsonl`. G is confirmed only if M1 for G on the 8 is at
+least 6 of 8 and not below rc-1's M1 on the same 8. Gradings use the same rubric and the same strict
+reading. No second opening, no replacement items, no change of criterion after seeing a result. If G
+does not meet it, G is closed and recorded here, ADR-0021 is marked Rejected and rc-1 stays.
+
+**If G is confirmed.** It is still not adopted by this appendix. Adoption is a separate slice: ADR-0021
+accepted, the splitter wired into the chunk stage with the chunker version raised, gold v6 (chunk ids
+only), the live index rebuilt, a tag after the same checks as rc-1, and the licence and model-risk items
+(D-9, I-14) unchanged. The sealed items would then be spent and a new sealed set would be needed before
+anything later is claimed to beat it (D-10).
+
+**Limits.** The assistant wrote the definition items and the pre-grades; the owner accepted them; there is
+no independent reviewer. M1 on 22 and 8 items has wide intervals (18 of 22: 61% to 93%). The 60 existing
+questions mostly do not touch the glossary, so "no harm" there is weak evidence of no harm elsewhere.

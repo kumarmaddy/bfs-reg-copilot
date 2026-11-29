@@ -13,6 +13,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from bfs_reg_copilot.ingest.clean import CLEANER_VERSION, Section, clean_html
 from bfs_reg_copilot.ingest.store import RawRecord, RawStore
+from bfs_reg_copilot.registry import Register
 
 
 class CleanedDocument(BaseModel):
@@ -49,6 +50,22 @@ def cleaned_file(
     root: Path, source_id: str, raw_sha256: str, version: str = CLEANER_VERSION
 ) -> Path:
     return root / source_id / f"{raw_sha256}.v{version}.json"
+
+
+def latest_cleaned_docs(
+    register: Register, raw_root: Path, cleaned_root: Path
+) -> list[CleanedDocument]:
+    """The cleaned page of the latest fetch of every ingestible source that has one."""
+    store = RawStore(raw_root)
+    docs: list[CleanedDocument] = []
+    for source in register.ingestible():
+        latest = store.latest(source.id)
+        if latest is None:
+            continue
+        path = cleaned_file(cleaned_root, source.id, latest.sha256)
+        if path.exists():
+            docs.append(read_cleaned(path))
+    return docs
 
 
 def cleaned_path(root: Path, doc: CleanedDocument) -> Path:

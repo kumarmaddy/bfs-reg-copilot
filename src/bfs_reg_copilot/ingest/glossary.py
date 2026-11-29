@@ -181,6 +181,15 @@ def glossary_duplicates(docs: Iterable[CleanedDocument]) -> dict[tuple[str, int]
     return duplicates
 
 
+def skipped_glossary_sections(docs: Iterable[CleanedDocument], source_id: str) -> frozenset[int]:
+    """Section indexes of `source_id` that are copies of a glossary indexed on another page.
+
+    `docs` is every page that is available; the copy kept is the one on the page that sorts first by
+    source id, so the result depends on which pages are present.
+    """
+    return frozenset(index for (source, index) in glossary_duplicates(docs) if source == source_id)
+
+
 def verify_glossary_chunks(doc: CleanedDocument, chunks: Iterable[Chunk]) -> list[str]:
     """Problems found; empty means every chunk is a verbatim slice and no text is left out.
 

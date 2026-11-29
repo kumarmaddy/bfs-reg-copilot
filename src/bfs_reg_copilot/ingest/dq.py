@@ -24,7 +24,13 @@ from bs4 import BeautifulSoup, Tag
 from bfs_reg_copilot.ingest.chunk_store import chunks_path, read_chunks
 from bfs_reg_copilot.ingest.chunking import Chunk, ChunkingConfig
 from bfs_reg_copilot.ingest.clean import CLEANER_VERSION
-from bfs_reg_copilot.ingest.cleaned_store import CleanedDocument, cleaned_file, read_cleaned
+from bfs_reg_copilot.ingest.cleaned_store import (
+    CleanedDocument,
+    cleaned_file,
+    latest_cleaned_docs,
+    read_cleaned,
+)
+from bfs_reg_copilot.ingest.glossary import is_glossary_section, skipped_glossary_sections
 from bfs_reg_copilot.ingest.store import RawRecord, RawStore, RawStoreError
 from bfs_reg_copilot.registry import Register, Source
 
@@ -144,7 +150,11 @@ def check_chunk_lineage(
 
 
 def check_chunk_integrity(
-    source_id: str, doc: CleanedDocument, chunks: tuple[Chunk, ...], config: DqConfig
+    source_id: str,
+    doc: CleanedDocument,
+    chunks: tuple[Chunk, ...],
+    config: DqConfig,
+    skipped_sections: frozenset[int] = frozenset(),
 ) -> list[Finding]:
     """DQ-05/06/08/10/11/12: chunks are faithful to the cleaned page and cover all of it."""
     findings: list[Finding] = []
@@ -192,7 +202,20 @@ def check_chunk_integrity(
                     _warn("DQ-07", source_id, f"{chunk.chunk_id}: contains page chrome {phrase!r}")
                 )
 
+    by_index = {s.index: s for s in doc.sections}
+    for index in sorted(skipped_sections):
+        # a later copy of a glossary indexed on another page: no chunks by design (ADR-0021)
+        if index not in by_index or not is_glossary_section(by_index[index]):
+            findings.append(
+                _err("DQ-08", source_id, f"section {index} is skipped but is not a glossary copy")
+            )
+        if any(c.section_index == index for c in chunks):
+            findings.append(
+                _err("DQ-08", source_id, f"section {index} is a glossary copy but has chunks")
+            )
     for index, flags in covered.items():
+        if index in skipped_sections:
+            continue
         lost = sum(
             1 for i, ch in enumerate(sections[index].text) if not ch.isspace() and not flags[i]
         )
@@ -310,6 +333,7 @@ def run_dq(
     store = RawStore(raw_root)
     report = DqReport()
     report.findings += check_governance_leaks(register, raw_root, cleaned_root, curated_root)
+    pages = latest_cleaned_docs(register, raw_root, cleaned_root)
 
     for source in register.ingestible():
         records = store.records(source.id)
@@ -333,7 +357,8 @@ def run_dq(
         chunks = read_chunks(chunk_file)
         report.chunks_checked[source.id] = len(chunks)
         report.findings += check_chunk_lineage(source, records, chunks, now, config)
-        report.findings += check_chunk_integrity(source.id, doc, chunks, config)
+        skipped = skipped_glossary_sections(pages, source.id)
+        report.findings += check_chunk_integrity(source.id, doc, chunks, config, skipped)
         report.findings += check_page_coverage(source.id, html, doc, config)
 
     if repo_root is not None:

@@ -11,11 +11,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from bfs_reg_copilot.ingest.chunk_store import write_chunks
-from bfs_reg_copilot.ingest.chunking import chunk_document
 from bfs_reg_copilot.ingest.clean import CleaningError
 from bfs_reg_copilot.ingest.cleaned_store import (
     clean_record,
     cleaned_file,
+    latest_cleaned_docs,
     read_cleaned,
     write_cleaned,
 )
@@ -25,6 +25,7 @@ from bfs_reg_copilot.ingest.fetcher import (
     PoliteFetcher,
     require_ingestible,
 )
+from bfs_reg_copilot.ingest.glossary import chunk_with_glossary, skipped_glossary_sections
 from bfs_reg_copilot.ingest.store import RawStore, RawStoreError, SaveResult
 from bfs_reg_copilot.registry import Register
 
@@ -127,7 +128,10 @@ def chunk_source(register: Register, source_id: str, dirs: DataDirs) -> ChunkSum
     if not cleaned.exists():
         raise PipelineError(f"no cleaned page for the latest fetch of {source_id}; run clean first")
     doc = read_cleaned(cleaned)
-    chunks = chunk_document(doc)
+    skip = skipped_glossary_sections(
+        latest_cleaned_docs(register, dirs.raw, dirs.cleaned), source_id
+    )
+    chunks = chunk_with_glossary(doc, skip_sections=skip)
     path = write_chunks(dirs.curated, chunks, doc.cleaner_version)
     return ChunkSummary(path, len(chunks), max(len(c.text) for c in chunks))
 

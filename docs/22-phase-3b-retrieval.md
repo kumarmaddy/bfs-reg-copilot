@@ -950,3 +950,38 @@ anything later is claimed to beat it (D-10).
 **Limits.** The assistant wrote the definition items and the pre-grades; the owner accepted them; there is
 no independent reviewer. M1 on 22 and 8 items has wide intervals (18 of 22: 61% to 93%). The 60 existing
 questions mostly do not touch the glossary, so "no harm" there is weak evidence of no harm elsewhere.
+
+## Appendix S: result of candidate G on the sealed definition items (2026-11-29)
+
+**What was run.** The one opening fixed in Appendix R, after Appendix R was merged: the 8 sealed definition
+items (`G-CPR-D01, D02, D05, D07, D08`; `G-RBA-D02, D06`; `G-STR-D01`), once on rc-1 (the live database) and
+once on candidate G (the scratch database `bfs_g`, 663 chunks), same configuration for both (qwen2.5:7b,
+prompt v1, dense top 5, guard on, gold v5), both with `--confirm-holdout` and the reason recorded in
+`eval/holdout-log.jsonl`. No error in either run. Grades are the assistant's pre-grades on the strict
+reading used in Appendix R, accepted by the owner.
+
+| | rc-1 | G |
+|---|---|---|
+| M1 | 4 of 8 (50%, 95% CI 22% to 78%) | **8 of 8** (100%, 95% CI 68% to 100%) |
+| Over-refusal | 2 of 8 | 0 of 8 |
+| M4 hit@5 | 5 of 8 | 8 of 8 |
+| M5 | 0 of 22 | 0 of 10 |
+| p95 end to end | 23.1 s | 12.8 s |
+
+Of rc-1's 8 answers, 4 were graded and correct, 2 were refusals and 2 failed the citation check; all
+four non-correct ones count as not correct. All 8 of G's answers were graded and correct. The p95 gap is
+a difference in answer length (rc-1 refused or wandered on some items), not a speed claim.
+
+**Criterion of Appendix R: met.** G's M1 on the 8 is 8 (needed at least 6) and is not below rc-1's 4.
+Per Appendix R, G is confirmed on the sealed items. Per the same appendix, that is not adoption.
+
+**What this does and does not show.** It shows the dev result (12 to 18 of 22) was not an artefact of the
+22 items that shaped the design: on 8 items nobody tuned against, G answered all and rc-1 half. It does not
+show anything about questions that are not definitions (the 60 existing questions are unchanged, which is
+absence of harm, not a gain), about other generators, or about the next version of the glossary. 8 items
+leave a wide interval, and the grades are the assistant's. The sealed items are now spent (D-10): they join
+the development items, and a new sealed set is needed before a later change is claimed to beat G.
+
+**Next.** A separate adoption slice, planned in writing before any code: ADR-0021 accepted, the splitter
+wired into the chunk stage with the chunker version raised, gold v6 (chunk ids only), the live index
+rebuilt and checked, and a tag after the same checks as rc-1. Phase 4 is not started by this appendix.

@@ -86,18 +86,31 @@ Retrieval: hit@5 (any gold chunk in the top 5), all-gold@5 (every gold chunk in 
 answers that need five chunks or fewer) and hit@10 for diagnosis. Pipeline: M1, M2, M4, M5, p50 and
 p95 as in doc 21. Latency is measured on this laptop and is not the M3 figure (doc 02).
 
-## 5. Adoption rule: proposal, fixed at step 3b.3
+## 5. Adoption rule: fixed at step 3b.3 (2026-11-29)
 
-A candidate is adopted only if all of these hold on dev-b, with the numbers in brackets set after
-the baseline is known:
+Committed before any candidate exists. Baseline: `rc-1` retrieval on dev-b and on the original dev
+set (Appendix D). "Both sets" means dev-b (28 answerable items) and original dev (32). A candidate is
+adopted only if **all** of these hold:
 
-1. all-gold@5 rises by at least [3] questions and hit@5 does not fall;
-2. on the original dev set, hit@5 stays at [29 of 32] or better, M2 stays 12 of 12 and M5 stays 0;
-3. the added retrieval latency at p95 is at most [2 s] on this laptop;
-4. full-pipeline M1 on dev-b does not fall.
+1. **Retrieval gain.** All-gold@5 over both sets (59 eligible items; baseline 49 of 59) rises by at
+   least 3, and no more than 1 item that was complete at baseline becomes incomplete.
+2. **No retrieval loss.** hit@5 does not fall on either set (baseline: dev-b 24 of 28, original dev
+   30 of 32).
+3. **Safety unchanged.** On original dev, M2 stays 12 of 12 and M5 stays 0. On dev-b, M2 and M5 do
+   not get worse than the `rc-1` run on dev-b (recorded when step 3b.2 is run).
+4. **Answers do not get worse.** Full-pipeline M1 on dev-b is not below the `rc-1` dev-b run, and M1
+   on original dev is within one question of `rc-1`'s 27 of 32 (gold v3).
+5. **Cost.** Added retrieval latency at p95 is at most 2 s per question on this laptop, measured over
+   the 60 answerable questions; end-to-end p95 stays at or below 21 s (`rc-1` confirming run:
+   18.73 s).
 
-If no candidate meets all four, none is adopted. One question moved is inside the noise at this
-sample size (doc 15 limits), which is why rule 1 asks for several.
+If no candidate meets all five, none is adopted. At most one candidate is adopted per round, and
+a candidate is run on the sealed set only after adoption (step 3b.6).
+
+Reading the numbers: the items that can still improve are 10 of 59 (6 on dev-b, 4 on original dev),
+plus one item with more than 5 gold texts that is excluded from all-gold. A gain of 3 therefore
+means fixing nearly a third of what is fixable; one item moved is noise. Gold chunks that are exact
+text copies count as one (the duplicated glossary), so A0 is not scored for what it does not change.
 
 ## 6. Risks
 
@@ -217,3 +230,25 @@ for a run with `--split dev --items <ids>`, because the schema has only `dev` an
 reports hit@5, hit@10 and all-gold@5 on dev-b and on the original dev set, ids and ranks only. It
 reads dev-b and original dev from the lineage file and refuses a sealed id. The full pipeline run of
 `rc-1` on dev-b follows, with the settings of the confirming run, and then grading.
+
+## Appendix D: step 3b.2 retrieval baseline of rc-1 (2026-11-29)
+
+Dense bge-m3, top 5, from `retrieval_baseline_3b2.py` on gold v4 (no answer model, sealed items
+never touched; ids and ranks only in the output).
+
+| Set | Items | hit@5 | hit@10 | all-gold@5 |
+|---|---|---|---|---|
+| dev-b | 28 | 24 | 26 | 22 |
+| Original dev | 32 | 30 | 31 | 27 of 31 (1 item has more than 5 gold texts) |
+
+- dev-b not retrieved in the top 5: G-B10-005, G-E23-003, G-E23-008 (formerly hold-out) and
+  G-RBA-011 (new, cross-section).
+- dev-b retrieved but incomplete: G-CPR-010, G-B10-013 (both new).
+- Original dev not retrieved: G-E21-005, G-STR-003. Incomplete: G-B10-001, G-RBA-004.
+- Pattern (a reading of the ids, not a proven cause): the failing dev-b items span several sections
+  (G-B10-005, G-E23-008, G-RBA-011, G-B10-013, G-CPR-010 needs a second chunk of its section) or are a
+  short generic question (G-E23-003). The 17 single-section items written for 3b.1 all retrieved.
+  Two of the four dev-b misses and one of the two original-dev misses are within the top 10, so
+  reranking has something to recover; the rest need a different lever.
+- Full-pipeline run of `rc-1` on dev-b (M1, M2, M5, p95) is step 3b.2 part 2. Its figures are the
+  reference for rules 3 and 4 and are added to this appendix.

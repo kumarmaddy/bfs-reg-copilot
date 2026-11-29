@@ -1,0 +1,118 @@
+# 22. Phase 3b: retrieval
+
+Status: **Draft**, decided by the owner on 2026-11-29. This phase sits between Phase 3 and Phase 4.
+It has its own pre-registered rules; none of the numbers in section 5 are final until step 3b.3
+is committed.
+
+## 1. Why this phase exists
+
+- The hold-out result for `rc-1` was M1 2 of 8 against 75% to 84% on dev (doc 20, Gate 4 section).
+  Three of the six failed answers were retrieval misses: the chunk that holds the answer was not in
+  the top 5. A fourth cited the wrong guideline's definition.
+- Retrieval hit@5 was 5 of 8 on the hold-out against 30 of 32 on dev.
+- Dev cannot show a retrieval improvement any more. At 30 of 32 it has almost no room to improve,
+  and its two misses are already known (doc 15). A change judged only on dev would look like
+  "no change" or like noise.
+- The hold-out is spent (D-10). Its failures also informed this plan, so it cannot judge a change
+  that was designed after seeing them.
+
+So the first job of this phase is to get evidence that can measure retrieval, and only then to
+change anything.
+
+## 2. What is in and out
+
+| In | Out (stays frozen as in `rc-1`) |
+|---|---|
+| Retrieval: what the generator receives. Candidate changes in section 4 | Prompt v1, the output guard (on), qwen2.5:7b, temperature 0, seed, `num_ctx` |
+| New open and sealed evidence sets | The `rc-1` tag. It is never moved. A change that is adopted becomes `rc-2` |
+| Measuring what a change costs in latency | API, deployment, Phase 4 work |
+
+This phase does not promise M1 of 90%. It promises a measured answer to whether retrieval is the
+lever, and an `rc-2` only if a change earns its place.
+
+## 3. Steps
+
+**3b.1 New evidence sets (before anything is built).**
+- Write at least 48 new items from the corpus: at least 32 answerable and 16 not answerable
+  (refusal or adversarial). The owner may choose a larger number; more answerable items narrow the
+  interval (8 items gave 7% to 59% for 2 correct).
+- Items are written from the source chunks, not from any retriever's output, so retrieval cannot
+  shape what is asked. A third or more use wording that differs from the source (the hold-out
+  misses came from a gap between the question's words and the text's words), and the set covers
+  definitions, lists that span more than one chunk, and references to other guidelines.
+- Each item gets its key points, pass rule and gold chunks when it is written, and these are not
+  changed after any run.
+- Assign each item to **dev-b** (open) or to the **new sealed hold-out** by a fixed hash of its id,
+  at writing time, in roughly equal parts. The sealed items are stored with a recorded hash and are
+  not retrieved against, run or looked at again until step 3b.6.
+- The 12 spent hold-out items join dev-b, marked "formerly hold-out". They include the three
+  retrieval misses and are useful regression cases.
+- Method: the assistant drafts items from chunk text that the owner exports (corpus text stays out
+  of git); the owner reviews each rubric. The new gold file is a new version; existing items do not
+  change.
+
+**3b.2 Baseline on dev-b.** Run `rc-1` on dev-b: retrieval figures first (no model call), then the
+full pipeline with grading. Record the numbers. This also shows how much headroom exists.
+
+**3b.3 Fix the rules, then commit.** With the baseline known and before any candidate exists,
+write and commit the adoption rule with its numbers (proposal in section 5).
+
+**3b.4 Candidates, one at a time, cheapest first.** Each is run on dev-b and on the original dev
+set, and judged by the rule. At most one is adopted per round.
+
+| Order | Candidate | Cost and risk |
+|---|---|---|
+| A | Cross-encoder reranker over the top 20 or 30 dense results, keeping 5 for the generator | A second local model to run on CPU or the integrated GPU; licence and model-risk review `[to verify]`; adds latency to every question |
+| B | Query rewriting: a model call that restates the question in the guideline's likely vocabulary | One extra model call per question, so likely a large p95 increase; tried only if A does not meet the rule |
+| C | Smaller or structure-aware chunks for definition and list sections | Every chunk id changes, so every gold chunk reference must be migrated; the corpus hash changes; full re-embed. Done last and only if a clear cause remains |
+
+Already tried and not retried: fulltext and hybrid fusion (doc 15; hybrid did not meet its rule).
+Already in place: chunks are embedded as heading path plus text.
+
+**3b.5 Choose.** Zero or one candidate wins. If one wins, freeze `rc-2` = `rc-1` plus that change,
+tag it after green CI, and run a confirming dev check: original dev M2 12 of 12, M5 0, guard
+counts, M1 within one item of `rc-1`, no new refusal loss.
+
+**3b.6 Sealed hold-out, once.** Run `rc-1` and `rc-2` on the new sealed set in the same session,
+both frozen beforehand, so they are compared on the same questions. Nothing changes afterwards. If
+no candidate was adopted, only `rc-1` is run, or the set stays sealed for the next time.
+
+**Exit.** Either `rc-2` is adopted with this evidence, or `rc-1` stays and the retrieval limit is
+documented with what was tried. Either way the Phase 4 decision follows.
+
+## 4. Measures
+
+Retrieval: hit@5 (any gold chunk in the top 5), all-gold@5 (every gold chunk in the top 5, for
+answers that need five chunks or fewer) and hit@10 for diagnosis. Pipeline: M1, M2, M4, M5, p50 and
+p95 as in doc 21. Latency is measured on this laptop and is not the M3 figure (doc 02).
+
+## 5. Adoption rule: proposal, fixed at step 3b.3
+
+A candidate is adopted only if all of these hold on dev-b, with the numbers in brackets set after
+the baseline is known:
+
+1. all-gold@5 rises by at least [3] questions and hit@5 does not fall;
+2. on the original dev set, hit@5 stays at [29 of 32] or better, M2 stays 12 of 12 and M5 stays 0;
+3. the added retrieval latency at p95 is at most [2 s] on this laptop;
+4. full-pipeline M1 on dev-b does not fall.
+
+If no candidate meets all four, none is adopted. One question moved is inside the noise at this
+sample size (doc 15 limits), which is why rule 1 asks for several.
+
+## 6. Risks
+
+| Risk | Handling |
+|---|---|
+| Writing 48 or more items takes more time than planned | Owner sets the size at 3b.1; fewer items mean wider intervals, stated in the result. Cut order: C, then B |
+| Overfitting to dev-b by repeated tries | At most one adoption per round; the sealed set is used once |
+| A reranker's licence, size or latency does not fit | Review before any run (`[to verify]`); otherwise candidate A is dropped and recorded |
+| Re-chunking breaks gold chunk ids | Candidate C last; migration is a step with its own check |
+| Scope drifts into the generator | Out of scope here; see the later work in doc 20 (extractive answers, "the sources do not cover X") |
+
+## 7. Governance
+
+- Every adoption decision is made by a rule committed before the run ("commit, then run").
+- Any model used here for a candidate is experiment-only until its licence and model-risk review
+  is done (D-9, RAID I-14).
+- Corpus text, item text for the sealed set and run folders stay out of git. Only ids, counts and
+  hashes are recorded in the repository.

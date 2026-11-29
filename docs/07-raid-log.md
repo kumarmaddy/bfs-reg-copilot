@@ -50,6 +50,8 @@ items that need an owner and a date.
 | 2026-11-27 | Release candidate rc-1 frozen (qwen2.5:7b, prompt v1, dense top-5, guard on); confirming dev run passed the pre-registered rule | 20-gate-3-phase-2-review.md |
 | 2026-11-28 | Hold-out run once on rc-1 (M1 2 of 8); documented gap; no tuning (D-7, D-8) | 20-gate-3-phase-2-review.md |
 | 2026-11-29 | D-10: a new sealed hold-out set is written before any later version is claimed to beat rc-1 | 20-gate-3-phase-2-review.md |
+| 2026-11-29 | Owner chose to spend a phase on retrieval (Phase 3b) before Phase 4; `rc-1` stays frozen | 22-phase-3b-retrieval.md |
+| 2026-11-29 | The 3.1 to 3.3 bake-off results stay under gold v2 and are not re-scored; those models are experiment-only (D-9). Re-score only if one is considered for release | 20-gate-3-phase-2-review.md |
 
 ## Open verifications
 

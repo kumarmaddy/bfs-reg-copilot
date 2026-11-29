@@ -11,6 +11,7 @@ the **cut order** below says what to drop first.
 | 1 Data pipeline | Cleaned, versioned, chunked corpus with lineage | Fetch only `ingest_allowed` sources; raw/cleaned/curated layers; Airflow DAG; chunking with section metadata; data-quality tests | Every chunk traces to a register entry and retrieval date; DQ tests green; no corpus in git | 2 |
 | 2 Baseline RAG + evaluation | Working end-to-end answer with citations; gold set; baseline scores | pgvector schema, embedder, retriever, generator via gateway, API, gold set (≥60), eval harness | M1 and M2 measured on dev split and recorded; evaluation runs in CI on a small subset | 3 |
 | 3 Improve | Better retrieval, abstention, optional fine-tune, Pack C | Hybrid BM25+vector, reranker, abstention threshold, guardrails, optional QLoRA, eCFR pack | M1 ≥ 90% and M2 ≥ 90% on hold-out, or documented gap | 4 |
+| 3b Retrieval | New evidence that can measure retrieval and, only if a change earns its place, one retrieval change (`rc-2`) | New open and sealed sets; reranker first, query rewriting and re-chunking only if needed (doc 22) | Each change adopted under a rule fixed before it is built; the new sealed hold-out is run once; otherwise `rc-1` stays and the limit is documented | 4 |
 | 4 Productionise | Reproducible deployment with observability | Terraform, Helm, kind then AKS, CI/CD, secrets, tracing, load test | M3 p95 < 10 s deployed; teardown tested; cost within budget | 5 |
 | 5 Shadow pilot and operate | Evidence pack | Model card, E-23-style inventory entry, runbook, monitoring review, demo | Documents complete; limitations stated; credential wording agreed | 6 |
 
@@ -25,6 +26,8 @@ the **cut order** below says what to drop first.
 | Week 8 | 5 |
 
 The Azure free credit lasts 30 days from sign-up, so create the account only when Phase 4 starts.
+
+Phase 3b (retrieval) was added on 2026-11-29 by the owner after the hold-out result (doc 22). Later windows move by the length of 3b. The Azure clock still starts only when Phase 4 starts.
 
 ## Cut order if time runs short
 

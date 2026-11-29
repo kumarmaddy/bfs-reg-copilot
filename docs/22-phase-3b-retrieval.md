@@ -116,3 +116,52 @@ sample size (doc 15 limits), which is why rule 1 asks for several.
   is done (D-9, RAID I-14).
 - Corpus text, item text for the sealed set and run folders stay out of git. Only ids, counts and
   hashes are recorded in the repository.
+
+## Appendix A: 3b.1 target sections
+
+Chosen on 2026-11-29 from the corpus outline alone (section ids, sizes and heading paths): no chunk
+text had been read and no retriever had been run on these topics. 33 sections for the 32
+answerable items (an item may use more than one section). Sections already used by an existing
+gold item were avoided. The not-answerable items (12 refusals, 4 adversarial) are written
+separately.
+
+| Source | Section | Topic |
+|---|---|---|
+| A-OSFI-B10 | s009 | accountability for outsourced services |
+| A-OSFI-B10 | s012 | what the TPRMF establishes (list) |
+| A-OSFI-B10 | s006 | related guidance (cross-reference) |
+| A-OSFI-B10 | s033 | record-keeping requirements (2 chunks, list) |
+| A-OSFI-B10 | s055 | external auditor: actuarial / internal audit conditions |
+| A-OSFI-B10 | s062 | Annex 2 provisions for agreements (several chunks) |
+| A-OSFI-B13 | s014 | key elements the risk management framework captures (list) |
+| A-OSFI-B13 | s021 | technology asset inventory and categorisation (list) |
+| A-OSFI-B13 | s005 | related guidance (cross-reference) |
+| A-OSFI-B13 | s065 | layered cyber security controls (list) |
+| A-OSFI-E21 | s009 | senior management responsibilities (list) |
+| A-OSFI-E21 | s033 | crisis management |
+| A-OSFI-E21 | s026 | scenario testing |
+| A-OSFI-E21 | s002 | relationship between operational risk management and resilience (definition) |
+| A-OSFI-E23 | s012 | key term: model owner |
+| A-OSFI-E23 | s015 | key term: model approver |
+| A-OSFI-E23 | s010 | key term: MRM framework |
+| A-OSFI-E23 | s014 | key term: model reviewer |
+| A-OSFI-E23 | s036 | model monitoring (list) |
+| A-OSFI-E23 | s025 | model risk rating (2 chunks, list) |
+| B-FINTRAC-CPR | s003 | policies and procedures requirements (2 chunks, list) |
+| B-FINTRAC-CPR | s010 | training frequency |
+| B-FINTRAC-CPR | s007 | training recipients |
+| B-FINTRAC-CPR | s006 | training program and plan requirements (2 chunks) |
+| B-FINTRAC-RBA | s003 | what is risk (definition) |
+| B-FINTRAC-RBA | s005 | what is an RBA (3 chunks) |
+| B-FINTRAC-RBA | s040 | likelihood and impact matrix |
+| B-FINTRAC-RBA | s020 | delivery channel risks (list) |
+| B-FINTRAC-STR | s009 | what is 'as soon as practicable' |
+| B-FINTRAC-STR | s006 | what is a fact |
+| B-FINTRAC-STR | s007 | what is context (3 chunks) |
+| B-FINTRAC-STR | s022 | verifying identity of persons and entities |
+| B-FINTRAC-STR | s099 | description of suspicious activity (2 chunks) |
+
+Mix aimed at: definitions (E-23 key terms, E-21, RBA, STR), lists that span more than one chunk
+(B-10 record keeping and Annex 2, CPR policies and procedures, RBA, STR), cross-references to other
+guidelines (B-10 and B-13 related guidance), and condition or threshold lookups. At least a third of
+the questions will use wording that differs from the source text.

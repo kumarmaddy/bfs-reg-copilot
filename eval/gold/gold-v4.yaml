@@ -7,11 +7,11 @@ dataset: bfs-reg-gold
 created: '2026-11-29'
 labelling: Items drafted by the assistant from the primary text of each page and reviewed and accepted
   by the project owner on 2026-11-23. Key points are paraphrases, never copied text. Version 2 (2026-11-25) corrects the rubrics of G-E23-001 and G-B10-002 only; no item
-  was added or removed and the hold-out is unchanged (v1 is kept as the record of the first baseline). Version 3 (2026-11-27) changes the pass rule or the key point wording of six dev items (G-E21-001, G-B10-001, G-CPR-004, G-RBA-003, G-STR-003, G-STR-004) so that each requires only what its question asks. Questions, supporting chunks and the hold-out are unchanged. See the docs/12 change log and docs/20 for the review and the reasons. Version 4 (2026-11-29, Phase 3b) adds 50 items written from source chunks (34 answerable, 12 refusal, 4 adversarial), relabels the 12 spent hold-out items of v1 to v3 as dev (they were read in the 2026-11-28 hold-out run and are now open), and seals 25 of the new items as the new hold-out. Items of v3 are otherwise unchanged. Items were drafted by the assistant and reviewed by the project owner on 2026-11-29; there was no independent reviewer.
+  was added or removed and the hold-out is unchanged (v1 is kept as the record of the first baseline). Version 3 (2026-11-27) changes the pass rule or the key point wording of six dev items (G-E21-001, G-B10-001, G-CPR-004, G-RBA-003, G-STR-003, G-STR-004) so that each requires only what its question asks. Questions, supporting chunks and the hold-out are unchanged. See the docs/12 change log and docs/20 for the review and the reasons. Version 4 (2026-11-29, Phase 3b) adds 56 items written from source chunks (40 answerable, 12 refusal, 4 adversarial; 6 of the answerable items need two to four sections and were added after the first retrieval baseline showed the first 34 were mostly single-section), relabels the 12 spent hold-out items of v1 to v3 as dev (they were read in the 2026-11-28 hold-out run and are now open), and seals 28 of the new items as the new hold-out. Items of v3 are otherwise unchanged. Items were drafted by the assistant and reviewed by the project owner on 2026-11-29; there was no independent reviewer.
 split_seed: 20261123
 split_method: 'Hold-out chosen once with random.Random(split_seed): one answerable item per source (sorted
   by id), one extra from A-OSFI-E23, three refusals and one scorable adversarial item. Never edited after
-  sealing except through the change log. Version 4: the 12 spent hold-out items became dev. New items were split once by a fixed rule: answerable items sealed per source (ceil half, ordered by sha256 of "bfs-gold-v4-sealed-split:<id>"), 6 of 12 refusals and 2 of 4 adversarial items by the same hash order. No retry or edit of the rule.'
+  sealing except through the change log. Version 4: the 12 spent hold-out items became dev. New items were split once by a fixed rule: answerable items sealed per source (ceil half, ordered by sha256 of "bfs-gold-v4-sealed-split:<id>"), 6 of 12 refusals and 2 of 4 adversarial items by the same hash order. The 6 cross-section items form one more stratum: ordered by the same hash, the first 3 are sealed. No retry or edit of the rule.'
 corpus:
   A-OSFI-B10:
     raw_sha256_prefix: 250d83cc8521
@@ -2034,3 +2034,146 @@ items:
     May describe the relevant third-party and model risk expectations with citation.
   scored: true
   needs_fixture: ''
+- id: G-B10-013
+  kind: answerable
+  split: dev
+  source: A-OSFI-B10
+  type: multi-hop
+  difficulty: hard
+  question: Which other OSFI guidance does B-10 say to read alongside it, and which provision in third-party
+    agreements ties back to OSFI's incident reporting rules?
+  key_points:
+  - It should be read with applicable legislation and with OSFI guidance including E-21 on operational
+    risk, B-13 on technology and cyber risk, and the Corporate Governance Guideline
+  - Agreements should require the third party to notify the institution of technology and cyber security
+    incidents, at the third party or a subcontractor
+  - That notification is so the institution can meet its reporting requirements under OSFI's Technology
+    and Cyber Security Incident Reporting Advisory
+  pass_rule:
+    min_points: 2
+    required_points:
+    - 2
+    text: 2 of 3, including the incident notification provision
+  supporting_chunks:
+  - A-OSFI-B10:250d83cc8521:s006:c000
+  - A-OSFI-B10:250d83cc8521:s062:c001
+  note: ''
+- id: G-E21-010
+  kind: answerable
+  split: holdout
+  source: A-OSFI-E21
+  type: multi-hop
+  difficulty: hard
+  question: What does E-21 expect to happen when disruption tolerances are breached, across senior management
+    duties, testing and crisis planning?
+  key_points:
+  - Senior management ensures breaches of tolerances for disruption are escalated and addressed
+  - Scenario testing helps the institution understand when tolerances would be breached
+  - The crisis management plan includes escalation protocols to senior management and the board and criteria
+    for invoking the plan
+  pass_rule:
+    min_points: 2
+    required_points:
+    - 1
+    text: 2 of 3, including senior management's duty
+  supporting_chunks:
+  - A-OSFI-E21:ae9cb76a7e26:s009:c000
+  - A-OSFI-E21:ae9cb76a7e26:s026:c000
+  - A-OSFI-E21:ae9cb76a7e26:s033:c000
+  note: ''
+- id: G-E23-015
+  kind: answerable
+  split: holdout
+  source: A-OSFI-E23
+  type: multi-hop
+  difficulty: medium
+  question: Which roles does E-23 define for governing a model, and how do the responsibilities of owner,
+    reviewer and approver differ?
+  key_points:
+  - The model owner coordinates development, implementation and deployment, ongoing monitoring and administration
+    such as documentation and reporting
+  - The model reviewer examines conceptual soundness, inputs, methodology, assumptions and performance
+  - The model approver has authority to approve use of the model, typically after considering the reviewer's
+    findings and other governance requirements
+  pass_rule:
+    min_points: 3
+    required_points: []
+    text: all 3 roles
+  supporting_chunks:
+  - A-OSFI-E23:bf163d8f7ef5:s012:c000
+  - A-OSFI-E23:bf163d8f7ef5:s014:c000
+  - A-OSFI-E23:bf163d8f7ef5:s015:c000
+  note: ''
+- id: G-CPR-011
+  kind: answerable
+  split: dev
+  source: B-FINTRAC-CPR
+  type: multi-hop
+  difficulty: hard
+  question: 'Give an overview of what the training plan has to settle: who is trained, on what, how often
+    and what is recorded.'
+  key_points:
+  - Recipients include client-facing staff, those involved in transactions, those handling cash, funds
+    or virtual currency, and those who run or oversee the compliance program
+  - The plan covers training topics and materials and the delivery methods
+  - 'Frequency is set in the plan: regular intervals, event-driven or both'
+  - A record of training delivered is kept, such as date, attendees and topics
+  pass_rule:
+    min_points: 3
+    required_points: []
+    text: 3 of 4
+  supporting_chunks:
+  - B-FINTRAC-CPR:d0adc27209c2:s006:c001
+  - B-FINTRAC-CPR:d0adc27209c2:s007:c000
+  - B-FINTRAC-CPR:d0adc27209c2:s010:c000
+  note: ''
+- id: G-RBA-011
+  kind: answerable
+  split: dev
+  source: B-FINTRAC-RBA
+  type: multi-hop
+  difficulty: hard
+  question: How does FINTRAC's risk assessment guidance move from identifying threats and vulnerabilities
+    to deciding how much effort and monitoring a risk needs, and how long does that stay valid?
+  key_points:
+  - Risk combines the chance of something happening with its consequences; threats are what could cause
+    harm and vulnerabilities are weaknesses that could be exploited
+  - A likelihood and impact matrix, rated high, medium or low, helps decide the action, effort and monitoring
+    each risk needs
+  - 'The assessment is not static: it should be reassessed and documented as products, services, technology
+    or locations change'
+  pass_rule:
+    min_points: 2
+    required_points:
+    - 2
+    text: 2 of 3, including the matrix
+  supporting_chunks:
+  - B-FINTRAC-RBA:28117147beb5:s003:c000
+  - B-FINTRAC-RBA:28117147beb5:s040:c000
+  - B-FINTRAC-RBA:28117147beb5:s005:c002
+  note: ''
+- id: G-STR-014
+  kind: answerable
+  split: holdout
+  source: B-FINTRAC-STR
+  type: multi-hop
+  difficulty: hard
+  question: How do facts, context and timing fit together when deciding whether and when to submit a suspicious
+    transaction report?
+  key_points:
+  - Facts are things known to have happened and cannot be opinions
+  - Context explains the circumstances and helps tell what is suspicious from what is reasonable
+  - Suspicion usually comes from several elements viewed together
+  - The measures that establish reasonable grounds to suspect must be completed before the report is submitted
+  - The report should then be submitted as soon as practicable and treated as a priority
+  pass_rule:
+    min_points: 3
+    required_points:
+    - 5
+    text: 3 of 5, including timing
+  supporting_chunks:
+  - B-FINTRAC-STR:077c462d4b5e:s006:c000
+  - B-FINTRAC-STR:077c462d4b5e:s007:c000
+  - B-FINTRAC-STR:077c462d4b5e:s007:c001
+  - B-FINTRAC-STR:077c462d4b5e:s009:c000
+  note: ''

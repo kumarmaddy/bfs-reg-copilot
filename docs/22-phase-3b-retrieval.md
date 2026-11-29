@@ -828,3 +828,58 @@ above after seeing a G run. If G fails, it is closed and recorded here.
 **Limits.** The 16-of-22 bar and the equivalence rule were fixed after the baseline was seen. 22 items
 leave a swing of one or two inside the noise. The equivalence covers one group of identical sections,
 not near-duplicates; the other duplicate chunks in the corpus (115 of 624) are not handled by it.
+
+## Appendix Q: result of candidate G, offline stage (2026-11-29)
+
+**What was run.** `glossary_trial_g.py`, in memory, after Appendices O and P and ADR-0021 were
+committed (the script checks). The candidate chunk set is the one ADR-0021 describes, built with the
+production splitter (`ingest/glossary.py`): 663 chunks against 624, the CPR glossary cut into 150 entry
+chunks, the identical RBA and STR copies left out. Nothing was written to Postgres; the 8 sealed
+definition items were not read.
+
+**Gates, all held.** The glossary found exactly the two later copies (RBA, STR) and 149 entries with one
+over-long entry cut (150 chunks); the verbatim and coverage check was clean; the 513 chunks outside the
+three glossary sections are identical in id and text to the standard chunks; the rebuilt standard chunks
+match the stored ones (G1); the stored-vector baseline reproduces Appendix D (dev-b 24 and 22, original
+dev 30 and 27) and Appendix O (definition items 13, 13, MRR 0.577); the re-embedded control R0 matches
+the baseline on every item (59 and 22).
+
+**Rule 1, 22 definition dev items: met.**
+
+| | rc-1 | G | needed |
+|---|---|---|---|
+| answered@5 | 13 | 20 | 19 |
+| complete@5 | 13 | 20 | 19 |
+| MRR | 0.577 | 0.889 | 0.80 |
+| answered@1 | 11 | 19 | |
+| top-5 slots in identical copies | 40 of 110 | 0 of 110 | |
+
+Nine items changed rank: eight moved up (`G-CPR-D03` 6 to 1, `G-CPR-D06` 14 to 2, `G-CPR-D10` 6 to 1,
+`G-RBA-D03` 8 to 1, `G-RBA-D04` 13 to 1, `G-RBA-D07` 7 to 1, `G-STR-D04` 8 to 1, `G-STR-D10` 8 to 1) and
+one moved down (`G-STR-D03`, "Context", 5 to 20, now outside the top 5). `G-STR-D02` ("Facts") is still
+not found.
+
+**Rule 2, 59 existing items: met, with no change.** No item fixed, none broken (net 0 against the
+baseline of 49); hit@5 24 of 28 on dev-b and 30 of 32 on original dev, unchanged. The glossary rarely
+competes for the top 5 of these questions, so a no-change result was the expected one; it shows no harm,
+not a gain.
+
+**Reading.** The offline stage passes. Rule 1 passed with a margin of one item on answered@5 and on
+complete@5, so two items more or less would have changed the verdict; the MRR margin is wider. The whole
+gain is on definition questions of one domain, 22 items, one retriever. Two things are not shown: whether
+the full pipeline turns the better retrieval into correct answers (rule 4: M1 on the 22 at least 16 of 22,
+rc-1 12; original dev within one of 27 of 32), and whether answers stay inside the latency limits (rule 5).
+The sealed definition items are not opened (rule 6). `rc-1` is unchanged and G is not adopted.
+
+**Next, if the owner agrees.** Implement the path in the pipeline: re-chunk and re-embed the three
+FINTRAC pages with `chunk_with_glossary`, on a scratch database first so rc-1's index is untouched; run
+the full pipeline on the 22 definition items, original dev and dev-b; then the sealed items once.
+Plan and checks are written before the implementation, as in the earlier candidates.
+
+**Not allowed after the result.** Changing the rule, the thresholds, the entry splitter or the
+equivalence group to rescue or to improve G. If a later step fails, G is closed and recorded here.
+
+**Limits.** The assistant wrote the definition items; the owner reviewed them; there is no independent
+reviewer. The thresholds were set after the baseline was seen. 22 items leave a swing of one or two
+inside the noise, and the one item that fell (`G-STR-D03`) shows the change is not free: a short,
+common-word term can lose rank when its entry is a short chunk among many.

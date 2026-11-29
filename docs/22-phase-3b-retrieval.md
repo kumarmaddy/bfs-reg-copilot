@@ -1134,3 +1134,39 @@ The 5 sealed XS items stay unread.
 **Limits.** 15 items, written by the assistant, one grader (the assistant, accepted by the owner); the strict
 all-three rule is demanding and some of the gap may come from item design. Two labels are over-inclusive (above).
 Prompt versions v2 and v3 exist; whether they addressed multi-part answers is `[to verify]` in doc 20.
+
+## Appendix W: plan to adopt candidate G as rc-2 (2026-11-29)
+
+**Decision.** The owner accepted candidate G after Appendices Q to S (offline stage; full pipeline: definition
+M1 12 to 18 of 22, over-refusal 8 to 1, no change on original dev and dev-b; sealed definition items M1 4 to 8 of
+8). This appendix is the plan, written before any code, so each step can be reviewed and reverted on its own.
+Nothing in the repo or the live database changes until the step's slice is merged.
+
+**rc-2 definition.** rc-1 with the chunker changed: qwen2.5:7b, prompt v1, dense top 5, guard on, `CHUNKER_VERSION`
+2 (per-entry glossary chunks, identical FINTRAC glossary copies indexed once), 663 chunks (rc-1: 624). Nothing else
+changes. D-5 stays the record of rc-1; the adoption is recorded as D-11.
+
+**Slices, in order (each its own branch, PR and green CI).**
+1. *Chunk stage.* Wire `chunk_with_glossary` and `glossary_duplicates` into the chunk stage; `CHUNKER_VERSION` to 2;
+   tests for the 663-chunk set built from `data/cleaned` (counts, ids of the 513 unchanged chunks, verbatim
+   coverage of every glossary section). The data-quality check is updated for the intentionally chunk-less
+   duplicate glossary sections (RBA and STR copies point at the CPR entries by section-text hash).
+2. *Gold v7.* Remap the supporting chunk ids of the 30 definition items to the new entry chunks (ids only; questions,
+   key points, pass rules and the split unchanged); lineage records the change. `validate` must pass against
+   `data/curated`.
+3. *Live rebuild.* `pg_dump` of the live database first (backup path recorded); then `store load --curated-dir` and
+   `store embed --model bge-m3`; chunk set must equal the scratch database `bfs_g` in ids and texts.
+4. *Gates before the tag.* (a) live chunk fingerprint equals `bfs_g`; (b) retrieval check on the 22 definition dev
+   items reproduces answered@5 20 of 22 and MRR 0.889; (c) the 59 existing items show no change in all-gold@5
+   (49 of 59); (d) a smoke run on a few items answers with citations and no error. Any gate fails: restore from
+   the backup and stop.
+5. *Record.* ADR-0021 to Accepted; D-11 and a Gate 4 note in doc 22; tag `rc-2`.
+
+**Hold-out.** The 8 sealed definition items are spent (D-10). The 5 sealed XS items are unread but too few to
+confirm a later version; before any later version is claimed to beat rc-2 a new sealed set is needed.
+
+**Risks and answers.** Cited sections: the identical glossary copies are indexed once, so a definition answer
+cites the CPR entry whichever page was asked about; the harness treats the three copies as equivalent (Appendix P).
+Reversal: the backup and the unchanged v1 chunker path let rc-1 be restored. Corpus-text files stay out of git.
+Decided by the owner (2026-11-29): the `rc-2` tag follows the gates immediately, with no soak period (no
+production users).

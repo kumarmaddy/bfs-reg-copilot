@@ -1557,8 +1557,12 @@ figures as gold v2 on this split. Grades are the assistant's pre-grades `[owner 
 - **M1 is a documented gap at Gate 4.** M2 met its target on 3 items, which is too few to claim
   more. M6 and p95 stay documented gaps (see earlier sections).
 - **No tuning from this result (D-7, D-8).** Prompt, retrieval and guard stay as in `rc-1`.
-- **The hold-out is now spent.** Any later improvement cannot be shown on it. A new hold-out set
-  must be written before anyone claims a later version beats `rc-1` `[decision for the owner]`.
+- **D-10 (accepted by the owner, 2026-11-29): the hold-out set is spent, so a new one is written
+  and sealed before any later version is claimed to do better on unseen questions.** The new set is
+  written before the change it will judge, from the corpus and not from `rc-1`'s answers, with its
+  pass rules fixed when it is written, larger than 12 items so the interval is narrower (the size is
+  set in its own plan), and run once. Until it exists, changes are judged on dev only and described
+  as dev results, never as proof of improvement.
 
 ### Backlog (each needs its own pre-registered rule on dev data)
 
@@ -1566,4 +1570,4 @@ figures as gold v2 on this split. Grades are the assistant's pre-grades `[owner 
    lexical or hybrid search, chunk boundaries).
 2. Citation to the guideline the question names.
 3. Completeness for list questions.
-4. A new hold-out set.
+4. A new hold-out set under D-10, written before items 1 to 3 are built.

@@ -601,3 +601,72 @@ and fixes the case it targets, but this trial does not show a gain large enough 
 cover-block crowding is worth a candidate of its own (keep the blocks, rank them only for
 metadata questions) is open; it would need its own design and rule, and it runs against D-8 unless the
 owner decides otherwise. The limits of Appendix K stand.
+
+## Appendix M: design of candidate T2, an embed-only context line (2026-11-29)
+
+**Status.** Appendix L closed the re-chunking trial T1. T2 is a different mechanism, asked for by the
+owner on 2026-11-29 as an in-memory experiment, so it is a new candidate with its own rule and not a
+continuation of T1. `rc-1` is unchanged unless T2 passes this rule and the later full-pipeline and
+sealed-run steps.
+
+**Mechanism.** Index-time context. Each chunk gets one generated line saying what the passage requires,
+defines, permits or excludes. The line is used only in the text that is embedded: heading path, then the
+line, then the chunk text. Chunks, chunk ids, stored text and citations do not change, the line is never
+shown to a user or cited, and the query path is untouched. It aims at the wording gap of the failures
+that remain (a question says "tell its client", the text says "disclose").
+
+**How it differs from candidate B, and what is the same.** B rewrote the question at query time, and
+the small model added wording the corpus does not use. T2 has the same risk at index time. The
+prompt below therefore asks the model to use only words that appear in the passage or in its heading
+path. Whether the model obeys is measured (the share of line words found nowhere in the passage), not
+assumed.
+
+**Method.**
+- All 624 chunks of the 7 pages, chunked exactly as stored. Gate G1: the chunks rebuilt from
+  `data/cleaned` have the same ids and the same text as the stored chunks.
+- Generator: `qwen2.5:7b` through the reviewed gateway (already on the list, the `rc-1` generator, so no
+  new model enters), temperature 0, the gateway's fixed seed, at most 90 tokens, one line capped at 300
+  characters. Prompt `c1`, fixed now and not tuned:
+  > You write one line of search context for a passage from Canadian financial regulation guidance
+  > (OSFI guidelines and FINTRAC guidance). Say what the passage requires, defines, permits or excludes,
+  > and who it applies to, in one sentence of at most 40 words. Use only words that appear in the passage
+  > or in its heading path. Add no facts and no advice. Do not quote. Reply with the sentence only.
+
+  The user message is `Heading path: <path>` and `Passage:` with the chunk text. No example and no corpus
+  text beyond the chunk itself.
+- All chunks are embedded with bge-m3 in memory, with and without the line, and ranked by cosine
+  similarity. Nothing is written to Postgres. Sealed items are never read.
+- Items: the answerable items of dev-b and original dev (60, of which 59 are eligible for all-gold@5).
+  Measures as in sections 4 and 5 (hit@5 section level; all-gold@5 on distinct gold texts).
+
+**Gates. If any fails the result is not valid and is reported, not interpreted.**
+- G0: the stored-chunk baseline reproduces Appendix D (dev-b hit@5 24, all-gold@5 22; original dev 30 and
+  27), and R0 (all chunks re-embedded here without a line) matches it on every item.
+- G1: as above. G3: at least 95% of chunks receive a usable line (not empty, at most 300 characters).
+- The trial script refuses to run unless this appendix is in the committed doc 22.
+
+**Rule (rules 1 and 2 of section 5, fixed now, not changed after the run).** T2 passes the offline
+stage only if both hold:
+1. Net all-gold@5 over the 59 eligible items (baseline 49 of 59) up by at least 3, with at most 1 newly
+   incomplete item.
+2. hit@5 not lower on dev-b (baseline 24 of 28) or on original dev (baseline 30 of 32).
+
+Passing the offline stage only qualifies T2 for a full-pipeline run on dev-b and original dev (rules 3
+and 4 of section 5), and a claim that it beats `rc-1` needs a new sealed hold-out run (D-10). Query-time
+cost is unchanged by construction (rule 5); the generation time is reported. Reported, not judged: the
+per-page hit@5, the share of line words not in the passage, a seeded sample of six lines, and which
+items moved.
+
+**Not allowed after the result.** A second prompt, another model, a different line length or position,
+or a subset of pages. If T2 fails it is closed and recorded here.
+
+**If it were ever adopted.** The lines are model output derived from corpus text: they would need
+storing and versioning with the chunk, regeneration when a page version changes, a review sample, and
+the I-14 review of the generator. Not decided here.
+
+**Expected outcome and limits.** I expect it to miss rule 1. The question the trial answers is whether
+the "use only words in the text" instruction avoids what happened to B. The prompt and the rule were
+written after the baseline ranks and B's failure pattern were known. The gold items and the pre-grades
+are the assistant's, accepted by the owner without an independent reviewer; 59 items leave a swing of
+one or two items inside the noise; the evidence applies to 7 pages, dense bge-m3, k = 5, and a
+generator that sees one chunk and its heading path, not the page.

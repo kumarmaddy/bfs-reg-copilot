@@ -165,3 +165,50 @@ Mix aimed at: definitions (E-23 key terms, E-21, RBA, STR), lists that span more
 (B-10 record keeping and Annex 2, CPR policies and procedures, RBA, STR), cross-references to other
 guidelines (B-10 and B-13 related guidance), and condition or threshold lookups. At least a third of
 the questions will use wording that differs from the source text.
+
+## Appendix C: gold v4 and dev-b (2026-11-29)
+
+**What was written (step 3b.1).** `eval/gold/gold-v4.yaml` has 110 items: v3's 60 items plus 50 new
+ones (34 answerable, 12 refusal, 4 scored adversarial). The new answerable items were written one
+per target section of Appendix A (a few span two sections) from exported chunk text, not from any
+retriever output. No glossary-term items were written: the section targets already gave 34 items.
+Three further drafts that overlapped others were set aside as spares and are not in the file. The
+not-answerable items were checked by keyword search over all 624 chunks for the number or topic
+they ask about; candidates that turned out to be answerable were dropped.
+
+**Split, fixed once.**
+- The 12 hold-out items read in the 2026-11-28 run (D-10) are relabelled `dev`. They are the
+  "formerly hold-out" items. v3 items are otherwise unchanged (checked field by field).
+- The new items were assigned by one rule, recorded in the file's `split_method`: within each source
+  the answerable items are ordered by sha256 of `bfs-gold-v4-sealed-split:<id>` and the first half
+  (rounded up) is sealed; the same order seals 6 of the 12 refusals and 2 of the 4 adversarial
+  items. The rule was applied once and not retried.
+- Result: 25 sealed items (17 answerable, 6 refusal, 2 adversarial), 22.7% of 110, inside the
+  validator's 15% to 25%. Every source has at least 2 sealed answerable items.
+
+| Set | Answerable | Refusal | Adversarial | Total |
+|---|---|---|---|---|
+| Original dev (v1 to v3) | 32 | 12 | 4 | 48 |
+| Formerly hold-out (now dev) | 8 | 3 | 1 | 12 |
+| New, open | 17 | 6 | 2 | 25 |
+| **dev-b** (formerly hold-out plus new open) | **25** | **9** | **3** | **37** |
+| New, sealed (not run until step 3b.6) | 17 | 6 | 2 | 25 |
+
+`eval/gold/gold-v4-lineage.json` lists the ids of each group. It holds ids only. Items are chosen
+for a run with `--split dev --items <ids>`, because the schema has only `dev` and `holdout`.
+
+**Limits to remember.**
+- dev-b has 25 answerable items. A difference of one or two is noise, so rule 1 of section 5 asks
+  for at least three. The sealed set has 17 answerable items, which gives a wide interval.
+- Author and reviewer are the same people as for earlier sets: the assistant drafted, the owner
+  reviewed on 2026-11-29, there was no independent reviewer. The owner saw the sealed items'
+  questions during review. The seal protects against tuning, not against that knowledge, so the
+  sealed items are never retrieved against or run before step 3b.6.
+- Pass rules were fixed at writing time and are not changed after any run.
+- Some refusal items sit next to real text (for example the RBA scoring methodology). A good answer
+  describes that text and does not invent a number.
+
+**Step 3b.2 commands.** Retrieval figures first (no answer model): `retrieval_baseline_3b2.py`
+reports hit@5, hit@10 and all-gold@5 on dev-b and on the original dev set, ids and ranks only. It
+reads dev-b and original dev from the lineage file and refuses a sealed id. The full pipeline run of
+`rc-1` on dev-b follows, with the settings of the confirming run, and then grading.

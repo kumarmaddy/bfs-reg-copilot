@@ -6,6 +6,7 @@ import pytest
 
 from bfs_reg_copilot.eval.gold import AnswerableItem, PassRule
 from bfs_reg_copilot.eval.metrics import (
+    EQUIVALENT_SECTIONS,
     cites_support,
     fabricated_citations,
     hit_at_k,
@@ -105,3 +106,39 @@ def test_percentile_uses_nearest_rank() -> None:
     assert percentile(values, 0.95) == 95.0
     assert percentile(values, 0.50) == 50.0
     assert percentile([], 0.95) == 0.0
+
+
+def _glossary_item(source_chunk: str) -> AnswerableItem:
+    return AnswerableItem(
+        id="G-RBA-D05",
+        kind="answerable",
+        split="dev",
+        source="B-FINTRAC-RBA",
+        type="definition",
+        difficulty="medium",
+        question="How does FINTRAC define virtual currency?",
+        key_points=("one", "two"),
+        pass_rule=PassRule(min_points=1, required_points=(), text="x"),
+        supporting_chunks=(source_chunk,),
+    )
+
+
+def test_an_identical_glossary_copy_on_another_page_counts_as_support() -> None:
+    rba, cpr = sorted(EQUIVALENT_SECTIONS[0])[1], sorted(EQUIVALENT_SECTIONS[0])[0]
+    item = _glossary_item(f"{rba}:c034")
+    assert cites_support(item, _answer(cited=(f"{cpr}:c030",)))
+    assert hit_at_k(item, _answer(retrieved=(f"{cpr}:c030",)))
+
+
+def test_a_different_section_of_the_same_page_still_does_not() -> None:
+    rba = sorted(EQUIVALENT_SECTIONS[0])[1]
+    item = _glossary_item(f"{rba}:c034")
+    other = "B-FINTRAC-STR:077c462d4b5e:s006:c000"
+    assert not cites_support(item, _answer(cited=(other,)))
+    assert not hit_at_k(item, _answer(retrieved=(other,)))
+
+
+def test_equivalence_groups_name_only_whole_sections() -> None:
+    for group in EQUIVALENT_SECTIONS:
+        assert len(group) >= 2
+        assert all(len(g.split(":")) == 3 for g in group)

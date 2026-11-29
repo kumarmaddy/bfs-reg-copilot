@@ -985,3 +985,72 @@ the development items, and a new sealed set is needed before a later change is c
 **Next.** A separate adoption slice, planned in writing before any code: ADR-0021 accepted, the splitter
 wired into the chunk stage with the chunker version raised, gold v6 (chunk ids only), the live index
 rebuilt and checked, and a tag after the same checks as rc-1. Phase 4 is not started by this appendix.
+
+## Appendix T: gold v6 and the pre-registered design of the link-expansion experiment (2026-11-29)
+
+**Why.** Candidate G fixed definition lookups. The open weakness is questions whose answer is spread over
+several sections. In gold v5, 12 of the 60 dev answerable items need more than one section, and for 7 of
+them the sections sit under different parents and far apart. Two ideas follow: keep every chunk and citation
+and add linked chunks to the top 5 (*expansion*), or regroup text by topic into new units (*regrouping*).
+Dense top 8 (k = 8) was tried in 3b and gave net +1, so any expansion must beat plain top 8 at the same
+context size. This appendix fixes the items and the rule before any expansion run.
+
+**Gold v6 (`eval/gold/gold-v6.yaml`, `gold-v6-lineage.json`).** v5's 146 items unchanged, plus 20 answerable
+`multi-hop` items `G-<page>-X01..X03` (B-10, B-13, E-21, E-23, RBA, STR three each; CPR two), each needing text
+from two to four sections of one page, written from the cleaned pages before any run. Key points are
+paraphrases. Supporting chunks are the standard chunks covering the needed text (2 to 4 per item), so all 20
+are eligible for all-gold@5. None touches a glossary section, so chunk ids are the same in the standard and G
+chunk sets. Split, fixed once: ordered by sha256 of `bfs-gold-v6-sealed-split:<id>`, the first 5 are sealed
+(`G-B10-X01`, `G-B13-X01`, `G-B13-X03`, `G-E21-X01`, `G-STR-X03`); 15 are dev. Five and not eight, because the
+set-wide hold-out share must stay within 25% (44 of 166 is 26.5%, 41 of 166 is 24.7%). Five sealed items can
+confirm a direction but cannot show a difference; this is stated before the run. The assistant drafted the
+items; the owner reviews them before any run; there is no independent reviewer. The sealed 5 have not been
+read by any script. Chunk ids of the 30 definition items are not remapped here (separate slice, with the
+adoption of G).
+
+**Arms (all offline, on the 663-chunk G set, stored bge-m3 vectors, nothing written to Postgres).**
+- **C5**: dense top 5 (the current configuration).
+- **C8**: dense top 8 (the control at equal context size).
+- **E-struct**: top 5 plus up to 3 structural neighbours, added in the order of the top-5 ranks: first the
+  next chunk of the same section, then the first chunk of the next or previous section under the same parent;
+  chunks already present are skipped; at most 8 chunks in total.
+- **E-sem**: top 5 plus up to 3 chunks from a fixed nearest-neighbour graph (each chunk's 3 nearest chunks by
+  cosine in other sections of the same page), added in the order of the top-5 ranks, skipping chunks already
+  present; at most 8 in total.
+No parameter is swept: 3 added chunks and the neighbour rules above are fixed here. Explicit cross-reference
+phrases are counted for the record only and are not an arm. *Regrouping* is not tested in this round: it
+breaks the one-heading-one-citation rule of ADR-0012 (a unit would need a member span list) and is worth that
+cost only if the expansion arms show retrieval headroom.
+
+**Measure.** all-gold@N, where N is the arm's context (5 for C5, up to 8 for the others): the share of
+eligible items whose every supporting chunk is in the retrieved context. Primary set: the 15 dev XS items.
+No-harm set: the 59 existing eligible items (baseline 49 of 59 at top 5; recorded with the glossary trial).
+
+**Rule 1, offline stage (an arm passes only if all hold).**
+a. On the 15 dev XS items the arm's all-gold beats C8 by at least 2 items and C5 by at least 3.
+b. On the 59 existing items the arm loses at most 1 item against C8 and its net change against C8 is not
+   negative.
+c. Run once per arm; no change to the rules or items after the first run.
+If no arm passes, expansion is closed as not adopted and the result recorded; the arms are not retuned.
+
+**Gate 0, generator ceiling (before any full-pipeline run).** One oracle run on the 15 dev XS items in
+which the model is given the supporting chunks directly. If oracle M1 is below the baseline M1 plus 3 on the
+15, no retrieval change can pass rule 2, and the experiment stops there with the result recorded. This
+measures the 7B model's ceiling that doc 20 points at.
+
+**Baseline first.** Before any expansion run, the rc-2 configuration (G chunk set, qwen2.5:7b, prompt v1, dense
+top 5, guard on) is run once on the 15 dev XS items and its M1 recorded. Grades are pre-graded by the assistant
+and accepted by the owner, on the strict reading used in Appendix R.
+
+**Rule 2, full pipeline (only for an arm that passes rule 1 and gate 0).**
+a. M1 on the 15 dev XS items at least 3 above the baseline run.
+b. M1 on the original dev items (32) not below 27, on dev-b (28) not below 17, and on the 22 definition dev
+   items not below 18; M5 zero; M2 not below baseline.
+c. p95 latency on the original dev and dev-b runs at most 21 s (more context costs time).
+d. The 5 sealed items opened once, after rules 1 and 2a to 2c are met and recorded: M1 not below the baseline
+   run's M1 on the same 5 and at least 3 of 5; one opening, no second.
+
+**Limits.** 15 dev items leave a swing of one or two items inside the noise, so the thresholds ask for 3.
+The items were written by the assistant after the direction was chosen, from the same pages as the existing
+items. One domain mix, 7 pages. The sealed set is the 5 items, not a power test. The structural and semantic
+neighbour rules are my first guesses; a fail closes these rules and not every possible link design.

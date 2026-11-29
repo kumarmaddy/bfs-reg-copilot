@@ -1054,3 +1054,36 @@ d. The 5 sealed items opened once, after rules 1 and 2a to 2c are met and record
 The items were written by the assistant after the direction was chosen, from the same pages as the existing
 items. One domain mix, 7 pages. The sealed set is the 5 items, not a power test. The structural and semantic
 neighbour rules are my first guesses; a fail closes these rules and not every possible link design.
+
+## Appendix U: result of the link-expansion experiment, offline stage (2026-11-29)
+
+**What was run.** `expansion_trial.py` once, on the 663-chunk G set in the scratch database `bfs_g` (stored
+bge-m3 vectors, nothing written to any database), design committed first. Gate: C5 on the 59 existing
+eligible items was 49 of 59, as recorded, so the setup matches.
+
+| Arm | 15 dev XS items (all-gold) | 59 existing items (all-gold) |
+|---|---|---|
+| C5, dense top 5 | 5 | 49 |
+| C8, dense top 8 | 6 | 51 |
+| E-struct, top 5 + 3 structural neighbours | 6 | 50 |
+| E-sem, top 5 + 3 nearest-neighbour chunks | 6 | 50 |
+
+**Rule 1.** E-struct: 6 against C8's 6 and C5's 5 on the XS items fails 1a; it also lost 2 and gained 1 against
+C8 on the existing items, which fails 1b. E-sem: 6 fails 1a; it lost 1 and gained 0 against C8, which fails 1b.
+**No arm passes. Under Appendix T, expansion with these neighbour rules is closed as not adopted and the arms
+are not retuned.** Rule 2 and the opening of the 5 sealed XS items do not apply; the sealed XS items stay
+unread.
+
+**What it shows.** Retrieval already finds all supporting chunks for only 5 of 15 cross-section items at top 5,
+and 10 of the 15 stay incomplete at top 8 and under both expansions: the missing chunks are not the
+structural or nearest neighbours of what was retrieved. Top 8 gave the same small gain as before (+1 on the
+XS items, +2 on the 59). Explicit "section N" phrases number 51 across 663 chunks, too few to carry a link graph.
+
+**Deviation from the recorded order.** Appendix T says the rc-2 baseline run on the 15 XS items comes before any
+expansion run. The offline arms were run first. The offline stage only retrieves and does not read any answer,
+so the baseline could not have influenced it; the baseline and the oracle run are still to be done and are now
+diagnostic, not rule-bound.
+
+**Limits.** 15 items; two neighbour rules chosen by the assistant. A fail closes these rules, not every link
+design (for example question-aware expansion or reranking over a larger pool, the second tried and failed in 3b
+on other items). Regrouping was not tested.

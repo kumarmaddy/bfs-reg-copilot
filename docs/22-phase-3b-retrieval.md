@@ -1054,3 +1054,119 @@ d. The 5 sealed items opened once, after rules 1 and 2a to 2c are met and record
 The items were written by the assistant after the direction was chosen, from the same pages as the existing
 items. One domain mix, 7 pages. The sealed set is the 5 items, not a power test. The structural and semantic
 neighbour rules are my first guesses; a fail closes these rules and not every possible link design.
+
+## Appendix U: result of the link-expansion experiment, offline stage (2026-11-29)
+
+**What was run.** `expansion_trial.py` once, on the 663-chunk G set in the scratch database `bfs_g` (stored
+bge-m3 vectors, nothing written to any database), design committed first. Gate: C5 on the 59 existing
+eligible items was 49 of 59, as recorded, so the setup matches.
+
+| Arm | 15 dev XS items (all-gold) | 59 existing items (all-gold) |
+|---|---|---|
+| C5, dense top 5 | 5 | 49 |
+| C8, dense top 8 | 6 | 51 |
+| E-struct, top 5 + 3 structural neighbours | 6 | 50 |
+| E-sem, top 5 + 3 nearest-neighbour chunks | 6 | 50 |
+
+**Rule 1.** E-struct: 6 against C8's 6 and C5's 5 on the XS items fails 1a; it also lost 2 and gained 1 against
+C8 on the existing items, which fails 1b. E-sem: 6 fails 1a; it lost 1 and gained 0 against C8, which fails 1b.
+**No arm passes. Under Appendix T, expansion with these neighbour rules is closed as not adopted and the arms
+are not retuned.** Rule 2 and the opening of the 5 sealed XS items do not apply; the sealed XS items stay
+unread.
+
+**What it shows.** Retrieval already finds all supporting chunks for only 5 of 15 cross-section items at top 5,
+and 10 of the 15 stay incomplete at top 8 and under both expansions: the missing chunks are not the
+structural or nearest neighbours of what was retrieved. Top 8 gave the same small gain as before (+1 on the
+XS items, +2 on the 59). Explicit "section N" phrases number 51 across 663 chunks, too few to carry a link graph.
+
+**Deviation from the recorded order.** Appendix T says the rc-2 baseline run on the 15 XS items comes before any
+expansion run. The offline arms were run first. The offline stage only retrieves and does not read any answer,
+so the baseline could not have influenced it; the baseline and the oracle run are still to be done and are now
+diagnostic, not rule-bound.
+
+**Limits.** 15 items; two neighbour rules chosen by the assistant. A fail closes these rules, not every link
+design (for example question-aware expansion or reranking over a larger pool, the second tried and failed in 3b
+on other items). Regrouping was not tested.
+
+## Appendix V: where the cross-section items fail, rank diagnostic, baseline and oracle (2026-11-29)
+
+**Purpose.** After rule 1 closed expansion (Appendix U), three descriptive checks on the 15 dev XS items to see
+where the limit lies. None is bound by a rule and none changes a decision of Appendix T.
+
+**Rank diagnostic (`rank_diagnostic.py`, dense rank among all 663 chunks of every supporting chunk).** Worst rank
+per item: 2, 3, 4, 5, 5, 8, 9, 9, 9, 11, 19, 28, 30, 34, 278. All supporting chunks lie within the top 5 for 5
+items, top 8 for 6, top 10 for 9, top 15 for 10, top 20 for 11, top 30 for 13. Four items miss the top 5 by a
+small margin (ranks 8 and 9). A few chunks are far out because the question does not mention their aspect
+(for example the independent-oversight section of E-21 at rank 28 and the step 4 expectations of the RBA at 34).
+Two labels are over-inclusive: `G-CPR-X02` lists a second window of section 4 (rank 278) that its key points do
+not need, and `G-E23-X03` lists both windows of one section because the anchor straddled a window boundary.
+These items fail the strict all-gold measure partly for that reason. The labels are not changed here; any
+correction is a declared change in a later gold version, not a silent edit.
+
+**Baseline and oracle, 15 dev XS items (gold v6; qwen2.5:7b, prompt v1, guard on, G chunk set in `bfs_g`;
+grades are the assistant's strict pre-grades accepted by the owner; every pass rule needs all three key points).**
+
+| Run | M1 | Over-refusal | M4 hit@5 | M5 | p95 |
+|---|---|---|---|---|---|
+| Baseline, dense top 5 (`xs-baseline`) | 1 of 15 (7%, 95% CI 1% to 30%) | 2 of 15 | 13 of 15 | 0 of 29 | 17.4 s |
+| Oracle, gold chunks given (`xs-oracle`) | 5 of 15 (33%, 95% CI 15% to 58%) | 0 of 15 | 15 of 15 | 0 of 37 | 16.1 s |
+
+Two of the five oracle passes rest on borderline calls (`G-CPR-X02`, `G-STR-X01`); `G-RBA-X03` was graded
+not passing on a borderline call. Without the two borderline passes the oracle M1 is 3 of 15. The baseline's one
+pass is `G-RBA-X02`. No answer contradicted the page. Three baseline answers failed the mechanical citation
+check or refused (`G-CPR-X01`, `G-CPR-X02`, `G-E21-X02`) and count as not correct.
+
+**Gate 0 as written.** Oracle M1 of 5 is the baseline's 1 plus 4, so the gate's condition (baseline plus 3) is
+met, but not cleanly: without the borderline passes it is 3, only 2 above. The gate was defined for an arm that
+passed rule 1; none did, so it did not decide anything.
+
+**What it shows.** Even with the supporting chunks given, the 7B model states all three required points for
+at most about one in three of these items. The usual failure is an omitted facet, not a wrong statement. Retrieval
+has headroom (a top-10 pool would hold all supporting chunks for 9 of 15 instead of 5), but the oracle shows the
+generator caps what that can turn into. Together with doc 20, the evidence points at the generator's completeness
+on multi-part questions, not at chunk grouping or links, as the main limit for cross-section questions.
+
+**Decisions.** No pool-size experiment is pre-registered now. Regrouping by topic is not pursued: the far-out
+chunks are far because of wording, and regrouping the same words would not move them. The evidence goes into the
+Gate 4 note and the I-14 model-risk checklist (does a larger approved model help multi-section questions).
+The 5 sealed XS items stay unread.
+
+**Limits.** 15 items, written by the assistant, one grader (the assistant, accepted by the owner); the strict
+all-three rule is demanding and some of the gap may come from item design. Two labels are over-inclusive (above).
+Prompt versions v2 and v3 exist; whether they addressed multi-part answers is `[to verify]` in doc 20.
+
+## Appendix W: plan to adopt candidate G as rc-2 (2026-11-29)
+
+**Decision.** The owner accepted candidate G after Appendices Q to S (offline stage; full pipeline: definition
+M1 12 to 18 of 22, over-refusal 8 to 1, no change on original dev and dev-b; sealed definition items M1 4 to 8 of
+8). This appendix is the plan, written before any code, so each step can be reviewed and reverted on its own.
+Nothing in the repo or the live database changes until the step's slice is merged.
+
+**rc-2 definition.** rc-1 with the chunker changed: qwen2.5:7b, prompt v1, dense top 5, guard on, `CHUNKER_VERSION`
+2 (per-entry glossary chunks, identical FINTRAC glossary copies indexed once), 663 chunks (rc-1: 624). Nothing else
+changes. D-5 stays the record of rc-1; the adoption is recorded as D-11.
+
+**Slices, in order (each its own branch, PR and green CI).**
+1. *Chunk stage.* Wire `chunk_with_glossary` and `glossary_duplicates` into the chunk stage; `CHUNKER_VERSION` to 2;
+   tests for the 663-chunk set built from `data/cleaned` (counts, ids of the 513 unchanged chunks, verbatim
+   coverage of every glossary section). The data-quality check is updated for the intentionally chunk-less
+   duplicate glossary sections (RBA and STR copies point at the CPR entries by section-text hash).
+2. *Gold v7.* Remap the supporting chunk ids of the 30 definition items to the new entry chunks (ids only; questions,
+   key points, pass rules and the split unchanged); lineage records the change. `validate` must pass against
+   `data/curated`.
+3. *Live rebuild.* `pg_dump` of the live database first (backup path recorded); then `store load --curated-dir` and
+   `store embed --model bge-m3`; chunk set must equal the scratch database `bfs_g` in ids and texts.
+4. *Gates before the tag.* (a) live chunk fingerprint equals `bfs_g`; (b) retrieval check on the 22 definition dev
+   items reproduces answered@5 20 of 22 and MRR 0.889; (c) the 59 existing items show no change in all-gold@5
+   (49 of 59); (d) a smoke run on a few items answers with citations and no error. Any gate fails: restore from
+   the backup and stop.
+5. *Record.* ADR-0021 to Accepted; D-11 and a Gate 4 note in doc 22; tag `rc-2`.
+
+**Hold-out.** The 8 sealed definition items are spent (D-10). The 5 sealed XS items are unread but too few to
+confirm a later version; before any later version is claimed to beat rc-2 a new sealed set is needed.
+
+**Risks and answers.** Cited sections: the identical glossary copies are indexed once, so a definition answer
+cites the CPR entry whichever page was asked about; the harness treats the three copies as equivalent (Appendix P).
+Reversal: the backup and the unchanged v1 chunker path let rc-1 be restored. Corpus-text files stay out of git.
+Decided by the owner (2026-11-29): the `rc-2` tag follows the gates immediately, with no soak period (no
+production users).

@@ -19,7 +19,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from bfs_reg_copilot.ingest.cleaned_store import CleanedDocument
 
-CHUNKER_VERSION: Final = "1"
+CHUNKER_VERSION: Final = "2"
 
 _SENTENCE_END: Final = re.compile(r"(?<=[.!?;:])\s+")
 _SPACE: Final = re.compile(r"\s+")

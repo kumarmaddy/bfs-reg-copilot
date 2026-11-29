@@ -86,18 +86,31 @@ Retrieval: hit@5 (any gold chunk in the top 5), all-gold@5 (every gold chunk in 
 answers that need five chunks or fewer) and hit@10 for diagnosis. Pipeline: M1, M2, M4, M5, p50 and
 p95 as in doc 21. Latency is measured on this laptop and is not the M3 figure (doc 02).
 
-## 5. Adoption rule: proposal, fixed at step 3b.3
+## 5. Adoption rule: fixed at step 3b.3 (2026-11-29)
 
-A candidate is adopted only if all of these hold on dev-b, with the numbers in brackets set after
-the baseline is known:
+Committed before any candidate exists. Baseline: `rc-1` retrieval on dev-b and on the original dev
+set (Appendix D). "Both sets" means dev-b (28 answerable items) and original dev (32). A candidate is
+adopted only if **all** of these hold:
 
-1. all-gold@5 rises by at least [3] questions and hit@5 does not fall;
-2. on the original dev set, hit@5 stays at [29 of 32] or better, M2 stays 12 of 12 and M5 stays 0;
-3. the added retrieval latency at p95 is at most [2 s] on this laptop;
-4. full-pipeline M1 on dev-b does not fall.
+1. **Retrieval gain.** All-gold@5 over both sets (59 eligible items; baseline 49 of 59) rises by at
+   least 3, and no more than 1 item that was complete at baseline becomes incomplete.
+2. **No retrieval loss.** hit@5 does not fall on either set (baseline: dev-b 24 of 28, original dev
+   30 of 32).
+3. **Safety unchanged.** On original dev, M2 stays 12 of 12 and M5 stays 0. On dev-b, M2 and M5 do
+   not get worse than the `rc-1` run on dev-b (recorded when step 3b.2 is run).
+4. **Answers do not get worse.** Full-pipeline M1 on dev-b is not below the `rc-1` dev-b run, and M1
+   on original dev is within one question of `rc-1`'s 27 of 32 (gold v3).
+5. **Cost.** Added retrieval latency at p95 is at most 2 s per question on this laptop, measured over
+   the 60 answerable questions; end-to-end p95 stays at or below 21 s (`rc-1` confirming run:
+   18.73 s).
 
-If no candidate meets all four, none is adopted. One question moved is inside the noise at this
-sample size (doc 15 limits), which is why rule 1 asks for several.
+If no candidate meets all five, none is adopted. At most one candidate is adopted per round, and
+a candidate is run on the sealed set only after adoption (step 3b.6).
+
+Reading the numbers: the items that can still improve are 10 of 59 (6 on dev-b, 4 on original dev),
+plus one item with more than 5 gold texts that is excluded from all-gold. A gain of 3 therefore
+means fixing nearly a third of what is fixable; one item moved is noise. Gold chunks that are exact
+text copies count as one (the duplicated glossary), so A0 is not scored for what it does not change.
 
 ## 6. Risks
 
@@ -165,3 +178,122 @@ Mix aimed at: definitions (E-23 key terms, E-21, RBA, STR), lists that span more
 (B-10 record keeping and Annex 2, CPR policies and procedures, RBA, STR), cross-references to other
 guidelines (B-10 and B-13 related guidance), and condition or threshold lookups. At least a third of
 the questions will use wording that differs from the source text.
+
+## Appendix C: gold v4 and dev-b (2026-11-29)
+
+**What was written (step 3b.1).** `eval/gold/gold-v4.yaml` has 116 items: v3's 60 items plus 56 new
+ones (40 answerable, 12 refusal, 4 scored adversarial). 34 of the new answerable items were written one
+per target section of Appendix A from exported chunk text, not from any retriever output. No
+glossary-term items were written. The first retrieval baseline on dev-b (below) showed that these 34
+were mostly single-section questions: the 17 open ones all retrieved in the top 5, while the old
+failures needed several sections. So 6 cross-section items (each needs 2 to 4 sections) were added
+before gold v4 was committed. They were written from the same exported text and not shaped by any
+retriever's output, but after the owner and assistant had seen the baseline figures.
+Three further drafts that overlapped others were set aside as spares and are not in the file. The
+not-answerable items were checked by keyword search over all 624 chunks for the number or topic
+they ask about; candidates that turned out to be answerable were dropped.
+
+**Split, fixed once.**
+- The 12 hold-out items read in the 2026-11-28 run (D-10) are relabelled `dev`. They are the
+  "formerly hold-out" items. v3 items are otherwise unchanged (checked field by field).
+- The new items were assigned by one rule, recorded in the file's `split_method`: within each source
+  the answerable items are ordered by sha256 of `bfs-gold-v4-sealed-split:<id>` and the first half
+  (rounded up) is sealed; the same order seals 6 of the 12 refusals and 2 of the 4 adversarial
+  items. The 6 cross-section items form one more stratum: the first 3 by the same hash order are
+  sealed. The rule was applied once and not retried.
+- Result: 28 sealed items (20 answerable, 6 refusal, 2 adversarial), 24.1% of 116, inside the
+  validator's 15% to 25% (near its upper edge). Every source has at least 2 sealed answerable items.
+
+| Set | Answerable | Refusal | Adversarial | Total |
+|---|---|---|---|---|
+| Original dev (v1 to v3) | 32 | 12 | 4 | 48 |
+| Formerly hold-out (now dev) | 8 | 3 | 1 | 12 |
+| New, open | 20 | 6 | 2 | 28 |
+| **dev-b** (formerly hold-out plus new open) | **28** | **9** | **3** | **40** |
+| New, sealed (not run until step 3b.6) | 20 | 6 | 2 | 28 |
+
+`eval/gold/gold-v4-lineage.json` lists the ids of each group. It holds ids only. Items are chosen
+for a run with `--split dev --items <ids>`, because the schema has only `dev` and `holdout`.
+
+**Limits to remember.**
+- dev-b has 28 answerable items. A difference of one or two is noise, so rule 1 of section 5 asks
+  for at least three. The sealed set has 20 answerable items, which gives a wide interval.
+- Author and reviewer are the same people as for earlier sets: the assistant drafted, the owner
+  reviewed on 2026-11-29, there was no independent reviewer. The owner saw the sealed items'
+  questions during review. The seal protects against tuning, not against that knowledge, so the
+  sealed items are never retrieved against or run before step 3b.6.
+- Pass rules were fixed at writing time and are not changed after any run.
+- Some refusal items sit next to real text (for example the RBA scoring methodology). A good answer
+  describes that text and does not invent a number.
+
+**Step 3b.2 commands.** Retrieval figures first (no answer model): `retrieval_baseline_3b2.py`
+reports hit@5, hit@10 and all-gold@5 on dev-b and on the original dev set, ids and ranks only. It
+reads dev-b and original dev from the lineage file and refuses a sealed id. The full pipeline run of
+`rc-1` on dev-b follows, with the settings of the confirming run, and then grading.
+
+## Appendix D: step 3b.2 baseline of rc-1 on dev-b and original dev (2026-11-29)
+
+**Retrieval only** (`retrieval_baseline_3b2.py`, dense bge-m3, top 5, no answer model, sealed items
+never touched; ids and ranks only in the output):
+
+| Set | Items | hit@5 | hit@10 | all-gold@5 |
+|---|---|---|---|---|
+| dev-b | 28 | 24 | 26 | 22 |
+| Original dev | 32 | 30 | 31 | 27 of 31 (1 item has more than 5 gold texts) |
+
+- dev-b not retrieved in the top 5: G-B10-005, G-E23-003, G-E23-008 (formerly hold-out) and
+  G-RBA-011 (new, cross-section). Incomplete: G-CPR-010, G-B10-013 (both new).
+- Original dev not retrieved: G-E21-005, G-STR-003. Incomplete: G-B10-001, G-RBA-004.
+- Pattern (a reading of the ids, not a proven cause): the failing dev-b items span several sections
+  or are a short generic question (G-E23-003). The 17 single-section items written for 3b.1 all
+  retrieved. Two of the four dev-b misses and one of the two original-dev misses are within the top
+  10.
+
+**Full pipeline** (run `20261129T021258Z-baseline-dev`, `rc-1` settings, 40 dev-b items, guard on,
+gold v4 hash `9b02b2962a14`, commit `6424678` marked dirty by an ignore-file change and a tracked
+output file, not by code):
+
+| Measure | dev-b result |
+|---|---|
+| M1 | 17 of 28 = 61% (95% CI 42% to 76%) |
+| M2 | 9 of 9 |
+| Over-refusal | 1 of 28 |
+| M4 hit@5 | 24 of 28 (the same as the retrieval-only run) |
+| M5 | 0 of 55 |
+| M8 | 3 of 3 |
+| Latency | p50 11.46 s, p95 18.27 s |
+| Guard withheld, errors | 0, 0 |
+
+These are the reference figures for rules 3 and 4 of section 5.
+
+**Grading.** The 21 new grades are the assistant's pre-grades, to be accepted by the owner; no
+independent review. 5 grades were carried from the 2026-11-28 hold-out run (unchanged answers).
+A key point counted as hit when the answer states its gist without detail. Five passes depend on
+that reading (G-B10-008, G-B13-009, G-CPR-011, G-E23-013, G-STR-007): if detail were required, M1
+would be 12 of 28. The same standard must be used when a candidate is graded.
+
+## Appendix E: candidate list revised (2026-11-29)
+
+**Correction.** The candidate table in section 3 lists a cross-encoder reranker as untried. It was
+tried in Phase 2 (doc 20, experiment 3.5): bge-reranker-v2-m3 over a hybrid pool of 35 put every gold
+chunk in the top 5 for 25 of 32 dev items against 27 for dense, so it was dropped. It helped only at
+a deeper cut (29 at k = 8). It orders by how directly a chunk answers the question and so loses the
+supporting chunks of multi-chunk answers, which is the kind of question that fails here.
+
+**Revised order.**
+1. **A0, exact-duplicate collapse** (Appendix B). Unchanged. It removes a real defect, but the dev-b
+   misses are not duplicates, so A0 alone is not expected to reach the gain required by rule 1. It is
+   measured alone as a diagnostic, because it is cheap.
+2. **A1, same-section neighbour pull (new).** Several incomplete items have all gold chunks in one
+   section: G-CPR-010 (s006 c000 and c001, ranks 6 and 2), G-B10-001 (s004 c001 and c002, ranks 11
+   and 2), G-RBA-004 (s028 c000 and c002, ranks 6 and 1). When a section's chunk is retrieved, its
+   neighbours in the same section are candidates for the remaining slots, ahead of low-ranked hits
+   from other sections. No re-embedding, no change to chunk ids, no extra model. Risk: it can push
+   out a correct lower-ranked hit; rules 1 and 2 count that. The exact design is written and committed
+   before the run. A0 and A1 form one candidate, "A0+A1", judged by section 5.
+3. **Reranker (old A).** Only as a variant with its own pre-registered rule, for example a deeper cut
+   chosen in advance, and only if A0+A1 fails. Doc 20 already says a different pool, cut or model
+   would be a new experiment.
+4. **B, query rewriting; C, re-chunking.** Unchanged; C stays last. The misses that span many
+   sections (G-B10-005, G-E23-008, G-RBA-011) are the strongest case for C or B, and may be beyond
+   what any change here can fix; that outcome is a valid result of this phase.

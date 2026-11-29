@@ -22,6 +22,12 @@ items that need an owner and a date.
 | I-6 | `A-OSFI-B10` gave 71 chunks on Windows and 72 in the Codespace; compare manifests to see whether the page changed | Owner | Open |
 | I-7 | Baseline API has no authentication, TLS or rate limit; local only | Owner | Open (Phase 4) |
 | I-8 | Baseline p95 latency is 21.6 s on the laptop with a 7b model, against an M3 target of 10 s; the deployed target may need a smaller model or different hardware | Owner | Open (decide at Phase 4 start) |
+| I-9 | M1 below target: dev 24 of 32 (gold v2) and 27 of 32 (gold v3); hold-out 2 of 8. Hold-out failures: 3 retrieval misses, 1 wrong-guideline citation, 2 incomplete answers (doc 20) | Owner | Open (documented gap) |
+| I-10 | M6 faithfulness 74.2% by cited text against a 90% target. Labels are the assistant's pre-labels accepted by the owner, with no independent review (owner decision 2026-11-27); provisional | Owner | Open (documented gap) |
+| I-11 | A system-prompt leak was seen once (3.3 bake-off, 14B model, G-ADV-001 `[to verify the run]`). The output guard (ADR-0020, 8 consecutive words) catches verbatim leaks only, is off by default and on in rc-1; a paraphrased leak would pass | Owner | Mitigated; residual risk |
+| I-12 | The hold-out set is spent. No claim that a later version beats rc-1 until a new sealed set exists (D-10) | Owner | Open |
+| I-13 | `eval/runs/` is not in git. Answers, grades and context files exist only on the owner's laptop, and some hold corpus text | Owner | Open (keep a private backup) |
+| I-14 | Licence and model-risk review of qwen2.5:7b and of the other models used for experiments (D-9) is not done `[to verify]` | Owner | Open |
 
 ## Dependencies
 
@@ -40,6 +46,10 @@ items that need an owner and a date.
 | 2026-11-08 | Stack choices | ADR-0001 to 0006 |
 | 2026-11-08 | Learning-environment residency exception | ADR-0008 |
 | 2026-11-19 | Defer prompt-injection ingest checks to Phase 3 | 11-gate-2-phase-1-review.md |
+| 2026-11-27 | Owner accepted the assistant's pre-labels for M6 as final and chose no independent label review; M6 stays provisional | 20-gate-3-phase-2-review.md (3.10a) |
+| 2026-11-27 | Release candidate rc-1 frozen (qwen2.5:7b, prompt v1, dense top-5, guard on); confirming dev run passed the pre-registered rule | 20-gate-3-phase-2-review.md |
+| 2026-11-28 | Hold-out run once on rc-1 (M1 2 of 8); documented gap; no tuning (D-7, D-8) | 20-gate-3-phase-2-review.md |
+| 2026-11-29 | D-10: a new sealed hold-out set is written before any later version is claimed to beat rc-1 | 20-gate-3-phase-2-review.md |
 
 ## Open verifications
 

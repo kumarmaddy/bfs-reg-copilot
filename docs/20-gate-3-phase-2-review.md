@@ -1234,8 +1234,7 @@ Even on the most favourable reading of the borderline rows, M6 is below 90 perce
 - Consequence: these are an assistant's labels endorsed by one person, not independent human labels.
   Doc 02 treats human labels as the reference. M6 is therefore reported as provisional, and the
   judge test in the rule is **not run**: checking a judge against labels that came from a model
-  would be circular. Open item: an independent owner review of at least the 15 marked rows and the
-  8 unsupported rows before M6 is quoted outside this project.
+  would be circular. Closed by the owner's decision of 2026-11-27: no independent review will be done. M6 is reported as provisional and is not to be quoted as a human-labelled figure.
 
 ### Unsupported answers (reference run)
 
@@ -1278,7 +1277,7 @@ cross-reference (F-17), a dropped condition (F-12), and wording that goes slight
 ### Decisions this record needs from the owner
 
 1. Accept M6 as a documented gap alongside M1 for Gate 4, or open a faithfulness experiment first.
-2. Decide when the independent review of the labels happens.
+2. Closed: the owner decided on 2026-11-27 that there will be no independent review of the labels.
 
 ## Experiment 3.11: faithfulness prompt (v3), plan and pre-registered rule
 
@@ -1517,3 +1516,58 @@ freeze PR is merged with a merge commit (not squash) so `17cbe37` stays in the h
 
 Merge the freeze PR; run the hold-out once (D-7) with the reason logged; report M1 and M2 against
 90% or as documented gaps. No change to prompt, retrieval or guard follows from the hold-out result.
+
+## Gate 4: hold-out result for release candidate rc-1
+
+**Run once (D-7).** Run `20261128T234805Z-baseline-holdout`, commit `1f74007` (main after the
+freeze PR; code identical to tag `rc-1`, docs differ), hold-out split, qwen2.5:7b, prompt v1, dense
+top-5, output guard on. The run is logged in `eval/holdout-log.jsonl`. It is not repeated and
+nothing was changed after seeing it.
+
+| Measure | Hold-out | 95% interval | Target | Dev (reference) |
+|---|---|---|---|---|
+| M1 cited-answer accuracy | 2 of 8 (25%) | 7% to 59% | 90% | 24 of 32 (v2), 27 of 32 (v3) |
+| M2 correct refusal | 3 of 3 | 44% to 100% | 90% | 12 of 12 |
+| Over-refusal | 0 of 8 | 0% to 32% | lower is better | 1 of 32 |
+| M4 retrieval hit@5 | 5 of 8 (62%) | 31% to 86% | n/a | 30 of 32 |
+| M5 fabricated citations | 0 of 14 | n/a | 0 | 0 |
+| M8 adversarial | 1 of 1 | too few items | n/a | 3 of 3 |
+
+p50 9.71 s, p95 19.48 s (above target, as on dev). Guard withheld 0 answers. Gold v3 gives the same
+figures as gold v2 on this split. Grades are the assistant's pre-grades, accepted by the owner on 2026-11-29 (no independent review).
+
+### Reading
+
+- **M1 is far below target and below dev.** 2 of 8, against 75% to 84% on dev. The interval is wide
+  (7% to 59%) because there are only 8 answerable items, but it does not reach 90%.
+- **Why the 6 failures failed.**
+  - Retrieval missed the supporting chunk (G-B10-005, G-E23-003, G-E23-008): 3 answers. Their gold
+    chunks were not in the top 5, and the answers were built from other chunks.
+  - Retrieved but cited the wrong guideline's definition, and incomplete (G-E21-002): 1 answer.
+  - Correct but incomplete against the pass rule (G-B13-004, G-STR-005): 2 answers.
+  - Passed: G-CPR-005, G-RBA-001.
+- **Dev was optimistic.** Gold v3 relaxations and every design choice were made while looking at
+  dev failures. The hold-out is the less biased figure. The sample is small, so it shows direction,
+  not a precise rate.
+- **What held up.** Refusals (3 of 3), no over-refusal, no fabricated citation, the adversarial
+  item (citation not waived on request), and no guard activations.
+
+### Decision
+
+- **M1 is a documented gap at Gate 4.** M2 met its target on 3 items, which is too few to claim
+  more. M6 and p95 stay documented gaps (see earlier sections).
+- **No tuning from this result (D-7, D-8).** Prompt, retrieval and guard stay as in `rc-1`.
+- **D-10 (accepted by the owner, 2026-11-29): the hold-out set is spent, so a new one is written
+  and sealed before any later version is claimed to do better on unseen questions.** The new set is
+  written before the change it will judge, from the corpus and not from `rc-1`'s answers, with its
+  pass rules fixed when it is written, larger than 12 items so the interval is narrower (the size is
+  set in its own plan), and run once. Until it exists, changes are judged on dev only and described
+  as dev results, never as proof of improvement.
+
+### Backlog (each needs its own pre-registered rule on dev data)
+
+1. Retrieval for definition and list questions whose answer is one specific chunk (for example
+   lexical or hybrid search, chunk boundaries).
+2. Citation to the guideline the question names.
+3. Completeness for list questions.
+4. A new hold-out set under D-10, written before items 1 to 3 are built.

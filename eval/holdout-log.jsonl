@@ -1,0 +1,1 @@
+{"at": "2026-11-28T23:50:17.196623+00:00", "run_id": "20261128T234805Z-baseline-holdout", "pipeline": "baseline", "git_commit": "1f7400786bf9561c5f32fbf9e5dbe2d86986ede6", "reason": "Gate 4: single hold-out run on rc-1 (D-7)"}

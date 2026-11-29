@@ -65,8 +65,8 @@ Not changed: the query path, the embedding model, k = 5, the prompt, the guard a
 
 ## Consequences
 
-- Chunk count goes from 624 to about 669: about 150 entry chunks replace about 105 window chunks
-  (35 windows on each of three pages).
+- Chunk count goes from 624 to 663: 150 entry chunks replace 111 window chunks (37 windows on each of
+  three pages).
 - Entries average about 380 characters, shorter than a typical chunk. Short chunks have embedded
   poorly before (B-13), so the offline stage tests exactly this; it is the main risk.
 - The CPR page is named for text that also appears on the RBA and STR pages. The text is the same; the

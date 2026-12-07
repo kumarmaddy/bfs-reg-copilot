@@ -1,0 +1,102 @@
+# Phase 4: productionise
+
+Written 2026-12-07. Status: **Plan, owner-approved scope**: `kind` first, then one timed AKS run; a hosted model
+behind the gateway; **a web page where a user asks a question and reads the cited answer, and a view of the
+service's health and performance** (owner request, 2026-12-07). Purpose, in the owner's words: understand the effort
+of taking a solution to production, so the experience is complete. So the phase keeps an **effort and cost log**
+(section 6) next to the technical work.
+
+## 1. Entry state and exit criteria
+
+Entry: `rc-2` tagged, doc 24 merged, no deployment files in the repository (no Dockerfile, Helm chart or Terraform),
+no web page (the API is JSON only). Exit (doc 06): M3 p95 under 10 s on the deployed version (100 requests, warm,
+single user); teardown tested; cost within the budget in section 5. Gate 5 follows.
+
+## 2. Findings from reading the code before planning
+
+| # | Finding | Consequence |
+|---|---|---|
+| F-1 | The model gateway is an interface (`LLMGateway`); the only adapter is for Ollama | A hosted-model adapter is new work, not a switch |
+| F-2 | A hosted generator is not the model that was validated (qwen2.5:7b). All rc-2 evidence is for that model | Before the deployed system is described as rc-2, re-run the dev gates on the hosted model, record its licence and model-risk entries (I-14), and decide the label (a new candidate, not rc-2) |
+| F-3 | Stored vectors are bge-m3 and query embedding uses the same model through Ollama | A small Ollama pod for bge-m3 stays in the cluster (CPU is enough for one short query); changing the embedding model means re-embedding and re-running the gates |
+| F-4 | The API has no authentication and refuses non-loopback addresses without `--allow-remote` (I-7) | Authentication and a rate limit come before anything leaves the cluster; until then the service is ClusterIP only and reached by port-forward |
+| F-5 | The database holds regulator text as chunks | The data is loaded from a private dump at deploy time, never baked into an image or committed (ADR-0007). Hosting it in a cloud demo is reproduction beyond a personal laptop: keep the demo private and non-commercial, and raise I-15 before any wider use |
+| F-6 | CI checks code only; nothing builds or scans an image | A CI slice adds image build, vulnerability scan and SBOM |
+| F-7 | Answers are model output shown to a person; the regulator terms ask for the title, the author and a statement that a copy matches the version at the original URL (doc 23, F2) | The page shows, for every cited chunk, the page title, regulator, link and retrieval date, and a fixed notice that the source must be checked. This closes the F2 item in the interface |
+
+## 3. The web page and the health and performance view
+
+**Page.** One static HTML file with a small script, served by the API itself (same origin, no framework, no build
+step, no third-party scripts). A question box; the answer; the outcome (answered, refused, withheld by the guard);
+the citations with section, title, regulator, link and retrieval date; the check-the-source notice. Safety rules:
+model output is inserted as text, never as HTML; a strict Content-Security-Policy and other security headers; the
+question text is never logged (existing rule); no cookies; the page needs the API key and rate limit (slice 4-5)
+before it is reachable by anyone but the owner.
+
+**What "health" and "performance" mean, and where each is measured.** Runtime metrics say the service is up and
+fast. They do not say the answers are still good. Both are needed.
+
+| Question | Signal | Where |
+|---|---|---|
+| Is it up and able to answer? | `/health` (process), `/ready` (database, embedding model, generator reachable) | Probes, status panel on the page |
+| Is it fast? | Request latency p50 and p95, split into retrieval and generation time | `/metrics`, dashboard; M3 |
+| Is it failing? | Error rate by kind (502, 503, 500), guard withholds, refusals | `/metrics`, dashboard |
+| What does it cost? | Prompt and completion tokens per question, estimated cost | `/metrics`, load test |
+| Is it still good? | A fixed canary set of about 10 gold items sent to the deployed service on a schedule; chart cited-answer rate, hit@5, refusal rate against the rc-2 baseline | Scheduled job, dashboard |
+| Which version is running? | Release tag, model name and version, corpus fingerprint (`663:412609395f5a`), chunker version | Status panel, `/status` |
+
+The canary matters most when the generator is hosted: a provider can change a model without notice, and only a fixed
+question set shows it.
+
+**Tools.** Prometheus (Apache 2.0) for metrics and Grafana for dashboards are the standard pair and light enough
+for `kind`. Grafana's core is AGPLv3, which adds network copyleft obligations; a bank may want a policy check
+before using it `[to verify with the bank]`. LLM-specific tracing tools exist: Langfuse (MIT core, needs ClickHouse,
+Postgres and object storage, heavy for a laptop) and Arize Phoenix (Elastic License 2.0, source-available, not
+OSI open source). They add prompt and trace inspection, not a better health signal. Decision for this phase:
+OpenTelemetry in the app, Prometheus and Grafana for health and performance, the canary for quality; Langfuse or
+Phoenix only if prompt-level debugging proves necessary.
+
+## 4. Slices (each its own branch, PR and green CI; stop at any slice)
+
+| Slice | Content | Done when |
+|---|---|---|
+| 4-1 | This plan; Dockerfile (two stages, non-root, lockfile, pinned installer); `.dockerignore`; guard tests | Image builds; runs; `/health` answers; tests green |
+| 4-2 | Web page served by the API; `/status`; `/metrics` (Prometheus text format); security headers; tests including the model-output-as-text rule | Ask a question in a browser on localhost and see a cited answer, the status panel and the metrics |
+| 4-3 | Helm chart and `kind`: API, pgvector Postgres, Ollama (bge-m3), probes, resource limits, non-root, NetworkPolicy, ClusterIP | `helm install` on kind; `/ready` green; the page works through port-forward |
+| 4-4 | Load the corpus into the cluster database from a private dump (script, not in git) | Cluster fingerprint equals `663:412609395f5a` |
+| 4-5 | API key and rate limit (I-7), tests; secrets from a Kubernetes Secret, no defaults in the chart | Unauthenticated calls get 401; limit returns 429; no secret in git or image |
+| 4-6 | Hosted-model adapter behind `LLMGateway`; configuration switch; ADR; dev gates on that model; I-14 entries | Evidence recorded; the label decided (F-2) |
+| 4-7 | CI/CD: build, scan, SBOM, push on tag; deploy to kind in a job | Tagged build produces a scanned image |
+| 4-8 | Observability stack on kind: Prometheus, Grafana dashboard, OpenTelemetry traces, scheduled canary | Dashboard shows latency, errors, outcomes, tokens and canary scores; one request is one trace |
+| 4-9 | Load test: 100 requests, warm, single user; p50, p95, errors; token use and cost per question | M3 measured and recorded, met or not |
+| 4-10 | Terraform: resource group, registry, AKS, secret store, budget alert, tags; Canada Central. **The Azure account is created here, not before** | `terraform plan` reviewed; budget alert active |
+| 4-11 | Timed AKS deployment, smoke test, load test, then teardown; check that nothing is left billing | Teardown tested; cost recorded |
+| 4-12 | Phase 4 review (doc 26): effort log, cost, M3, what broke, what to do differently | Gate 5 note |
+
+## 5. Cost and safety rules
+
+- No Azure account until slice 4-10 (the 30-day credit starts at sign-up). Budget alert at 50%, 80% and 100% of the
+  limit the owner sets before 4-10 `[owner to set]`. All resources tagged `project=bfs-reg-copilot`.
+- Teardown is written and tested on kind before AKS exists, then used for AKS. End of every session on AKS:
+  `terraform destroy`, then check the portal for leftovers.
+- Nothing from `data/`, `backups/`, `eval/runs/` or any secret enters an image, the repository, a CI log or a
+  Terraform state that is stored remotely without encryption.
+- Public data only. The hosted-model exception (ADR-0008) applies to the learning environment only.
+- The page is not exposed beyond the owner's machine or cluster until slice 4-5 is merged.
+
+## 6. Effort and cost log (fill in as each slice closes)
+
+| Slice | Estimate (h) | Actual (h) | Azure cost (CAD) | What surprised us |
+|---|---|---|---|---|
+| 4-1 |  |  | 0 |  |
+| 4-2 |  |  | 0 |  |
+| 4-3 |  |  | 0 |  |
+| 4-4 |  |  | 0 |  |
+| 4-5 |  |  | 0 |  |
+| 4-6 |  |  |  |  |
+| 4-7 |  |  | 0 |  |
+| 4-8 |  |  | 0 |  |
+| 4-9 |  |  |  |  |
+| 4-10 |  |  | 0 |  |
+| 4-11 |  |  |  |  |
+| 4-12 |  |  | 0 |  |

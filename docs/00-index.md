@@ -33,6 +33,7 @@ values: **Draft** (written, not yet reviewed), **In review**, **Accepted**, **Su
 | 22 | [Phase 3b: retrieval](22-phase-3b-retrieval.md) | Whether and how retrieval is improved before Phase 4, with evidence that can measure it | 4 | Accepted |
 | 23 | [Gate 4: Phase 3 review and I-14 review](23-gate-4-phase-3-review.md) | rc-2 evidence, known limits, licence and model-risk review | 4 | Draft |
 | 24 | [Closing note and handover](24-closing-note.md) | What shipped, what was not done, corpus currency, decisions, how to run and roll back | 4 | Draft |
+| 25 | [Phase 4: productionise](25-phase-4-productionise.md) | Plan, findings, slices, cost rules and the effort log for taking rc-2 to a deployed service | 4 | Draft |
 | ADR | [Architecture decision records](adr/README.md) | Why the stack is what it is, and what we rejected | 0 | Accepted |
 
 Machine-readable governance lives in [`../data/sources/register.yaml`](../data/sources/register.yaml)

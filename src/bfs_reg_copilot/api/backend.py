@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Sequence
+from typing import Final
 
 from bfs_reg_copilot.api.schemas import Citation
 from bfs_reg_copilot.api.service import Backend
@@ -11,10 +13,19 @@ from bfs_reg_copilot.gateway.types import GatewayError
 from bfs_reg_copilot.rag.factory import build_baseline
 from bfs_reg_copilot.store import db
 from bfs_reg_copilot.store.db import Conn
+from bfs_reg_copilot.store.loader import corpus_fingerprint
 
 # Failures of something we depend on. A bug in our own code is not in this list on purpose:
 # it should surface as a 500, not be hidden as "try again".
 DEPENDENCY_ERRORS: tuple[type[Exception], ...] = (GatewayError, EmbedError, db.Error)
+
+# rc-1 and rc-2 were measured with the output guard on, so the service runs with it on. Set
+# BFS_GUARD=0 only for an experiment: the guard is what withholds uncited answers.
+GUARD_ENV: Final = "BFS_GUARD"
+
+
+def guard_enabled() -> bool:
+    return os.environ.get(GUARD_ENV, "1") != "0"
 
 
 class DbProvenanceSource:
@@ -50,8 +61,14 @@ class DbProvenanceSource:
 def build_backend() -> Backend:
     conn = db.connect()
     try:
-        pipeline = build_baseline(conn)
+        pipeline = build_baseline(conn, guard=guard_enabled())
+        fingerprint = corpus_fingerprint(conn)
     except BaseException:
         conn.close()
         raise
-    return Backend(pipeline=pipeline, provenance=DbProvenanceSource(conn), close=conn.close)
+    return Backend(
+        pipeline=pipeline,
+        provenance=DbProvenanceSource(conn),
+        close=conn.close,
+        corpus_fingerprint=fingerprint,
+    )

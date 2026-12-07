@@ -78,3 +78,9 @@ The request id, outcome, number of citations, number of unverified citations, la
 - The answer quality is the measured baseline in [doc 17](17-baseline-v1.md): 22 of 32 dev
   questions answered correctly with a verified citation. Roughly one in three answers on the dev
   set was incomplete or wrong, so every answer needs checking against its source.
+
+## Web page, /status and /metrics (slice 4-2)
+
+`GET /` serves a single page (strict CSP, no inline script, answers inserted as text only).
+`GET /status` returns release, models, corpus fingerprint, counters and p50/p95 latency of the last 200 questions.
+`GET /metrics` returns Prometheus text. Neither endpoint is authenticated yet (slice 4-5).

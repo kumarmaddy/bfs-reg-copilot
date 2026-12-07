@@ -3,17 +3,34 @@
 from __future__ import annotations
 
 import logging
+import time
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 
+from bfs_reg_copilot.api.metrics import CONTENT_TYPE, Metrics
 from bfs_reg_copilot.api.schemas import AskRequest, AskResponse, ErrorResponse
 from bfs_reg_copilot.api.service import AnswerService, ServiceError, timed
 
 log = logging.getLogger("bfs_reg_copilot.api")
+
+STATIC = Path(__file__).parent / "static"
+# The page loads one script and one stylesheet from its own origin and talks only to its own origin.
+PAGE_CSP = (
+    "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+    "img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
+PAGE_HEADERS = {
+    "Content-Security-Policy": PAGE_CSP,
+    "Cache-Control": "no-cache",
+    "X-Frame-Options": "DENY",
+}
+PAGE_FILES = ("index.html", "app.js", "app.css")
+NO_STORE_PATHS = frozenset({"/ask", "/ready", "/status", "/metrics", "/health"})
 
 
 def _error(request_id: str, status: int, kind: str, detail: str) -> JSONResponse:
@@ -24,7 +41,15 @@ def _error(request_id: str, status: int, kind: str, detail: str) -> JSONResponse
     return JSONResponse(body.model_dump(), status_code=status, headers=headers)
 
 
-def create_app(service: AnswerService) -> FastAPI:
+def create_app(
+    service: AnswerService,
+    info: Mapping[str, str] | None = None,
+    metrics: Metrics | None = None,
+) -> FastAPI:
+    facts = dict(info or {})
+    stats = metrics if metrics is not None else Metrics(facts)
+    page = {name: (STATIC / name).read_text(encoding="utf-8") for name in PAGE_FILES}
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
@@ -52,21 +77,29 @@ def create_app(service: AnswerService) -> FastAPI:
         try:
             service.ready()
         except ServiceError as exc:
+            stats.record_ready(False)
             return _error(request_id, exc.status, exc.kind, exc.detail)
+        stats.record_ready(True)
         return JSONResponse({"status": "ready"})
 
     @app.post("/ask", response_model=AskResponse, responses={502: {"model": ErrorResponse}})
     def ask(body: AskRequest) -> JSONResponse:
         # The id is always generated here; a client-supplied one could forge log lines.
         request_id = uuid.uuid4().hex
+        started = time.monotonic()
         try:
             result, latency_ms = timed(lambda: service.ask(body.question))
         except ServiceError as exc:
+            stats.record_ask(exc.kind, time.monotonic() - started)
             log.info("ask request_id=%s error=%s", request_id, exc.kind)
             return _error(request_id, exc.status, exc.kind, exc.detail)
         except Exception:
+            stats.record_ask("internal", time.monotonic() - started)
             log.exception("ask request_id=%s unexpected failure", request_id)
             return _error(request_id, 500, "internal", "Unexpected error.")
+        stats.record_ask(
+            result.outcome, latency_ms / 1000, len(result.citations), result.unverified
+        )
         # The question text is deliberately not logged: questions can hold client details.
         log.info(
             "ask request_id=%s outcome=%s citations=%d unverified=%d latency_ms=%d "
@@ -87,6 +120,39 @@ def create_app(service: AnswerService) -> FastAPI:
             latency_ms=latency_ms,
         )
         return JSONResponse(response.model_dump(mode="json"), headers={"X-Request-ID": request_id})
+
+    @app.middleware("http")
+    async def security_headers(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        if request.url.path in NO_STORE_PATHS:
+            response.headers.setdefault("Cache-Control", "no-store")
+        return response
+
+    @app.get("/", include_in_schema=False)
+    def index() -> HTMLResponse:
+        return HTMLResponse(page["index.html"], headers=PAGE_HEADERS)
+
+    @app.get("/static/app.js", include_in_schema=False)
+    def script() -> Response:
+        return Response(page["app.js"], media_type="text/javascript", headers=PAGE_HEADERS)
+
+    @app.get("/static/app.css", include_in_schema=False)
+    def stylesheet() -> Response:
+        return Response(page["app.css"], media_type="text/css", headers=PAGE_HEADERS)
+
+    @app.get("/status")
+    def status() -> JSONResponse:
+        """What is running and how it has been doing. Does not touch the database or the model."""
+        body = {**facts, "corpus_fingerprint": service.corpus_fingerprint, **stats.snapshot()}
+        return JSONResponse(body)
+
+    @app.get("/metrics", include_in_schema=False)
+    def metrics_text() -> Response:
+        return Response(stats.render(), media_type=CONTENT_TYPE)
 
     @app.exception_handler(Exception)
     async def unexpected(request: Request, exc: Exception) -> JSONResponse:

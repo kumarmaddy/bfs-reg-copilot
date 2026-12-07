@@ -10,6 +10,7 @@ import sys
 from bfs_reg_copilot.api.app import create_app
 from bfs_reg_copilot.api.backend import DEPENDENCY_ERRORS, build_backend
 from bfs_reg_copilot.api.service import AnswerService
+from bfs_reg_copilot.api.status import runtime_info
 
 EXIT_OK = 0
 EXIT_REFUSED = 2
@@ -44,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
     import uvicorn  # imported late so `--help` and the host check work without the server
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    app = create_app(AnswerService(build_backend, DEPENDENCY_ERRORS))
+    app = create_app(AnswerService(build_backend, DEPENDENCY_ERRORS), runtime_info())
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
     return EXIT_OK
 

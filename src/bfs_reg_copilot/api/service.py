@@ -49,6 +49,7 @@ class Backend:
     pipeline: AnsweringPipeline
     provenance: ProvenanceSource
     close: Callable[[], None]
+    corpus_fingerprint: str | None = None  # 'count:hash' of the loaded corpus
 
 
 @dataclass(frozen=True)
@@ -69,10 +70,12 @@ class AnswerService:
         factory: Callable[[], Backend],
         dependency_errors: tuple[type[Exception], ...],
         lock_timeout_s: float = 60.0,
+        ready_wait_s: float = 2.0,
     ) -> None:
         self._factory = factory
         self._dependency_errors = dependency_errors
         self._lock_timeout_s = lock_timeout_s
+        self._ready_wait_s = ready_wait_s
         self._lock = threading.Lock()
         self._backend: Backend | None = None
 
@@ -97,9 +100,20 @@ class AnswerService:
         with self._lock:
             self._reset()
 
+    @property
+    def corpus_fingerprint(self) -> str | None:
+        backend = self._backend
+        return None if backend is None else backend.corpus_fingerprint
+
     def ready(self) -> None:
-        """Raises ServiceError(503) unless the database and the model are reachable."""
-        self._acquire()
+        """Raises ServiceError(503) unless the database and the model are reachable.
+
+        A question in progress holds the only connection, so waiting for it would hang a probe for
+        as long as the answer takes. After a short wait the service reports ready: a question being
+        answered shows the database and the model are in use and working.
+        """
+        if not self._lock.acquire(timeout=self._ready_wait_s):
+            return
         try:
             self._backend_or_build().pipeline.check_ready()
         except self._dependency_errors as exc:

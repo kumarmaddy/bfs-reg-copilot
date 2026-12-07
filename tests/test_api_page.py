@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import re
 import threading
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
@@ -85,6 +85,39 @@ def _client(
 # --------------------------------------------------------------------------- the page
 
 
+class _PageAudit(HTMLParser):
+    """Collects what the page loads or runs, with a real HTML parser (no regular expressions)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.scripts: list[tuple[dict[str, str | None], str]] = []
+        self.external: list[str] = []
+        self.handlers: list[str] = []
+        self._script: dict[str, str | None] | None = None
+        self._body = ""
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attributes = dict(attrs)
+        for name, value in attributes.items():
+            if name.startswith("on"):
+                self.handlers.append(name)
+            target = (value or "").lower()
+            if name in ("src", "href") and target.startswith(("http:", "https:", "//")):
+                self.external.append(target)
+        if tag == "script":
+            self._script = attributes
+            self._body = ""
+
+    def handle_data(self, data: str) -> None:
+        if self._script is not None:
+            self._body += data
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "script" and self._script is not None:
+            self.scripts.append((self._script, self._body))
+            self._script = None
+
+
 def test_the_page_is_served_with_a_strict_content_security_policy() -> None:
     client, _ = _client()
     response = client.get("/")
@@ -101,14 +134,15 @@ def test_the_page_is_served_with_a_strict_content_security_policy() -> None:
 
 
 def test_the_page_has_no_inline_script_and_no_third_party_resources() -> None:
-    html = (STATIC / "index.html").read_text(encoding="utf-8")
-    scripts = re.findall(r"<script\b([^>]*)>(.*?)</script>", html, flags=re.S)
-    assert scripts, "the page needs its script"
-    for attrs, body in scripts:
-        assert 'src="/static/app.js"' in attrs
+    audit = _PageAudit()
+    audit.feed((STATIC / "index.html").read_text(encoding="utf-8"))
+    audit.close()
+    assert audit.scripts, "the page needs its script"
+    for attrs, body in audit.scripts:
+        assert attrs.get("src") == "/static/app.js"
         assert not body.strip(), "no inline script: the content security policy forbids it"
-    assert not re.search(r"""(?:src|href)\s*=\s*["']https?://""", html), "no external resources"
-    assert not re.search(r"<[^>]+\son[a-z]+\s*=", html, flags=re.I), "no inline event handlers"
+    assert not audit.external, "no external resources"
+    assert not audit.handlers, "no inline event handlers"
 
 
 def test_the_page_script_never_inserts_server_text_as_html() -> None:

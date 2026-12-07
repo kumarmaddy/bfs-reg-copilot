@@ -102,7 +102,7 @@ def test_the_page_is_served_with_a_strict_content_security_policy() -> None:
 
 def test_the_page_has_no_inline_script_and_no_third_party_resources() -> None:
     html = (STATIC / "index.html").read_text(encoding="utf-8")
-    scripts = re.findall(r"<script\b([^>]*)>(.*?)</script>", html, flags=re.S)
+    scripts = re.findall(r"<script\b([^>]*)>(.*?)</script>", html, flags=re.S | re.IGNORECASE)
     assert scripts, "the page needs its script"
     for attrs, body in scripts:
         assert 'src="/static/app.js"' in attrs

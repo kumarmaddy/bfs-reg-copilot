@@ -1,0 +1,6 @@
+apiVersion: v2
+name: bfs-reg-copilot
+description: Governed regulatory copilot (web page and API), for a local kind cluster first.
+type: application
+version: 0.1.0
+appVersion: "rc-2"

@@ -1,0 +1,30 @@
+# Defaults for a local kind cluster. Nothing in this file is a secret.
+
+# One pod: a pod answers one question at a time (see docs/18). Scale out later, not by editing this alone.
+replicaCount: 1
+
+image:
+  repository: bfs-reg-copilot
+  tag: dev # never "latest"; slice 4-7 replaces this with an immutable digest
+  pullPolicy: IfNotPresent
+
+release: dev # shown on the page and in /metrics (BFS_RELEASE)
+guard: "1" # output guard on; "0" switches it off and must never be used in production
+
+# [to verify] whether a pod in kind can reach Ollama on the host through this name (Docker Desktop).
+ollamaHost: "http://host.docker.internal:11434"
+
+database:
+  # The chart never holds credentials. Create this Secret yourself (see docs/25, slice 4-3).
+  existingSecret: bfs-database
+  key: url
+
+service:
+  port: 80
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi # no CPU limit on purpose: a CPU limit throttles latency-sensitive work

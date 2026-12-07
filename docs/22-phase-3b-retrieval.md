@@ -1170,3 +1170,46 @@ cites the CPR entry whichever page was asked about; the harness treats the three
 Reversal: the backup and the unchanged v1 chunker path let rc-1 be restored. Corpus-text files stay out of git.
 Decided by the owner (2026-11-29): the `rc-2` tag follows the gates immediately, with no soak period (no
 production users).
+
+## Appendix X: rc-2 live rebuild, gates and decision D-11 (2026-12-07)
+
+**What was done.** Slices 1 and 2 (chunk stage; gold v7 with borrowed-chunk validation) were merged first. The live
+database was backed up (`pg_dump -Fc`, 6.35 MB, kept outside git as `backups/bfs-pre-rc2.dump`), the seven sources
+were re-chunked (`CHUNKER_VERSION` 2), the old `c1` chunk files were moved out of `data/curated` (kept as
+`data/curated-archive-c1`, not in git), the chunks were loaded with `store load`, and the new chunks were embedded
+with bge-m3. Repository commit at the gates: `3fb00fc`.
+
+**Load result.** The four OSFI pages: 0 new, 0 changed, 0 superseded. CPR: 113 new, 37 changed (the 37 old glossary
+chunk ids now hold per-entry text; their embeddings were deleted and re-made), 20 unchanged. RBA and STR: 37
+superseded each (the glossary copies are no longer chunked). Current chunks: 624 to 663 (CPR 57 to 170, RBA 116 to
+79, STR 215 to 178). bge-m3 embeddings 663 of 663. The qwen3-embedding comparison vectors cover 513 of 663; the 150
+new chunks were not embedded with it because it is not the model in use.
+
+**Gates (all passed).**
+
+| Gate | Result |
+|---|---|
+| (a) live corpus fingerprint equals scratch database `bfs_g` | `663:412609395f5a` on both: equal |
+| (b) 22 definition dev items, gold chunk within the top 5, MRR | 20 of 22; MRR 0.889 (rule: 20 of 22 and 0.889). Not in the top 5: G-STR-D02, G-STR-D03 |
+| (c) existing dev items, every supporting chunk within the top 5 | 49 (of 60 in gold v7; the pre-registered set was 59). Same count as the offline trial on the identical corpus |
+| `eval validate` against `data/curated` with gold v7 | OK, 166 items |
+| (d) smoke run, 2 items per kind, `--guard` | 6 answers, 0 errors, 0 fabricated citations, 0 malformed outputs, hit@5 2 of 2, correct refusal 2 of 2; latency p50 8.6 s, p95 19.3 s (6 calls, not a latency measurement) |
+
+Data-quality check: 0 errors, 2 warnings (DQ-10: two pairs of identical chunks inside the STR page, not glossary
+text). Reading note on (c): the 60th item is one of the 11 that are not all-gold; which one the trial left out is
+`[to verify]` against its CSV, but the count of 49 is unchanged and the corpus is identical to the trial's.
+
+**Decision D-11.** `rc-2` is adopted: rc-1 with the chunker changed (per-entry glossary chunks, identical FINTRAC
+glossary copies indexed once), 663 chunks, qwen2.5:7b, prompt v1, dense top 5, guard on. The tag follows the gates
+immediately; the owner decided on 2026-11-29 that there is no soak period. D-5 stays the record of rc-1. ADR-0021 is
+Accepted. Rollback: restore `backups/bfs-pre-rc2.dump` and check out tag `rc-1`.
+
+**Carried forward (not decided here).**
+- The hold-out is spent (D-10). Before any later version is claimed to beat rc-2, a new sealed set is needed. The 5
+  sealed cross-section items are unread but too few to confirm a change.
+- Gate 4 note: on the 15 dev cross-section items retrieval has headroom (9 of 15 within the top 10), but with the
+  gold chunks given to the generator the 7B model passes 5 of 15 (3 without borderline calls) against 1 of 15 at
+  baseline. The generator, not retrieval, limits multi-part questions. A prompt or answer-budget test is
+  `[to verify]` and not started.
+- Open for Phase 4: the I-14 licence and model-risk checklist, the FINTRAC `[to verify]` source checks, and the M3
+  p95 sizing decision.

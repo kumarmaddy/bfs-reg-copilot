@@ -1,6 +1,6 @@
 # ADR-0021: Glossary entries as retrieval units, indexed once
 
-- Status: **Proposed.** It takes effect only if candidate G passes the rule fixed in doc 22
+- Status: **Accepted (2026-12-07, rc-2).** It takes effect only if candidate G passes the rule fixed in doc 22
   (Appendices O and P) and the sealed definition items are then opened once. If G fails, this ADR is
   marked Rejected and ADR-0012 is unchanged.
 - Date: 2026-11-29

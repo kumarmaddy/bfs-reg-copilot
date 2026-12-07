@@ -1,0 +1,23 @@
+# Nothing below may enter an image: corpus text, database dumps, run outputs, secrets (ADR-0007, RAID I-13, I-15).
+.git
+.github
+.venv
+.pytest_cache
+.mypy_cache
+.ruff_cache
+__pycache__
+*.pyc
+data/
+backups/
+eval/runs/
+eval/gold/
+.env
+.env.*
+*.dump
+*.sql
+*.pem
+*.key
+docs/
+tests/
+dags/
+scripts/

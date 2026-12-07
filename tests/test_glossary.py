@@ -130,3 +130,53 @@ def test_verify_reports_text_left_out() -> None:
     doc = _doc("A-X", ("Definitions", _glossary()))
     chunks = chunk_with_glossary(doc)
     assert any("no chunk" in p for p in verify_glossary_chunks(doc, chunks[1:]))
+
+
+# -- the chunk stage and the data-quality check (slice 1 of the adoption, doc 22 Appendix W) -------
+
+
+def test_skipped_sections_are_the_later_copies_on_other_pages() -> None:
+    from bfs_reg_copilot.ingest.glossary import skipped_glossary_sections
+
+    docs = [
+        _doc(s, ("Scope", "text."), ("Definitions", _glossary())) for s in ("B-C", "B-A", "B-B")
+    ]
+    assert skipped_glossary_sections(docs, "B-A") == frozenset()
+    assert skipped_glossary_sections(docs, "B-B") == frozenset({1})
+    assert skipped_glossary_sections(docs, "B-C") == frozenset({1})
+    assert skipped_glossary_sections(docs, "B-Z") == frozenset()
+
+
+def test_a_page_alone_skips_nothing() -> None:
+    from bfs_reg_copilot.ingest.glossary import skipped_glossary_sections
+
+    doc = _doc("B-B", ("Definitions", _glossary()))
+    assert skipped_glossary_sections([doc], "B-B") == frozenset()
+
+
+def test_integrity_accepts_a_skipped_glossary_copy_and_still_checks_the_rest() -> None:
+    from bfs_reg_copilot.ingest.dq import DqConfig, check_chunk_integrity
+
+    doc = _doc(
+        "B-B", ("Scope", "Some scope text that is long enough. " * 4), ("Definitions", _glossary())
+    )
+    chunks = chunk_with_glossary(doc, skip_sections=frozenset({1}))
+    config = DqConfig(min_total_chars=10)
+    assert [f.code for f in check_chunk_integrity("B-B", doc, chunks, config, frozenset({1}))] == []
+    # without telling the check, the missing glossary text is reported as lost
+    lost = check_chunk_integrity("B-B", doc, chunks, config)
+    assert any(f.code == "DQ-08" and "no chunk" in f.message for f in lost)
+
+
+def test_integrity_rejects_a_skip_that_is_not_a_glossary_or_has_chunks() -> None:
+    from bfs_reg_copilot.ingest.dq import DqConfig, check_chunk_integrity
+
+    doc = _doc(
+        "B-B", ("Scope", "Some scope text that is long enough. " * 4), ("Definitions", _glossary())
+    )
+    config = DqConfig(min_total_chars=10)
+    chunks = chunk_with_glossary(doc)
+    found = check_chunk_integrity("B-B", doc, chunks, config, frozenset({0, 1}))
+    messages = " ".join(f.message for f in found)
+    assert "section 0 is skipped but is not a glossary copy" in messages
+    assert "section 1 is a glossary copy but has chunks" in messages

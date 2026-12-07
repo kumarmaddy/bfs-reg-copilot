@@ -139,8 +139,43 @@ helm template bfs deploy/helm/bfs-reg-copilot | kubectl apply --dry-run=client -
 helm install bfs deploy/helm/bfs-reg-copilot
 kubectl get pods -w                       # Running, READY 0/1
 kubectl describe pod -l app.kubernetes.io/instance=bfs   # readiness probe failing on /ready, nothing else
-kubectl port-forward svc/bfs-reg-copilot 8082:80
+kubectl port-forward svc/bfs-bfs-reg-copilot 8082:80
 ```
 
 Expected: pod `Running` with `0/1` ready; `/health` ok and the page loads on http://127.0.0.1:8082;
 `/ready` returns 503. Remove everything with `kind delete cluster --name bfs`.
+
+## 13a. Slice 4-3 results (what actually happened)
+
+Measured on the laptop, 2026-12-07:
+
+- Cluster: kind v0.33.0, node image kindest/node v1.37.0, one node. `kubectl` client was v1.36.1 (within the
+  supported one-minor-version skew).
+- Helm 4.3.3 could not run on this laptop: Windows Smart App Control blocked `helm.exe`. Helm therefore runs in a
+  pinned container (`alpine/helm:3.16.2`): `helm lint` passed (0 failed; only an icon hint) and the rendered
+  chart is applied with `kubectl`. This loses `helm install`, `upgrade` and `rollback`; CI (slice 4-7) runs
+  Helm in a Linux container anyway. Compatibility of Helm 3.16 output with Helm 4 is `[to verify]`.
+- The Service is named `bfs-bfs-reg-copilot` (release name `bfs` plus chart name). The runbook above had the
+  wrong name; the corrected command is used.
+- `kubectl apply --dry-run=server` accepted all three objects; the pod then started: `Running`, `0/1` ready,
+  0 restarts. Liveness and startup (`/health`) passed; readiness (`/ready`) returned 503 as designed,
+  because the dummy database URL points nowhere.
+- The page loaded through port-forward and showed "Ready: no", "Corpus: not loaded yet".
+- Self-healing: deleting the pod produced a replacement running in about 1 second, twice.
+- `kubectl exec ... kill 1` failed because the image has no `kill` binary: the minimal image is working as
+  intended, and the demo was dropped.
+
+Findings:
+
+- F-11: the readiness warning in the log says only `InterfaceError`, not which dependency (database, embedding
+  model, generator) failed, and the page says only "a dependency is unavailable". Slice 4-8 should log which
+  check failed (without secrets) so that an on-call person can act on it.
+- F-12: tools that Smart App Control blocks (uv, helm) are a recurring cost on this laptop. Anything that must be
+  reproducible runs in a pinned container or in CI, not on this laptop.
+
+## 14. Scope decision: cloud implementation skipped
+
+The owner chose to skip building on the cloud (slices 4-10 Terraform and 4-11 AKS deployment). In their place
+a design deep dive will be written as a document: what each cloud step would involve, the order, the risks,
+the controls a bank would expect, and a cost estimate. Nothing in the plan after slice 4-9 depends on a live
+cloud environment. The effort log needs a note that the cloud rows are estimates, not measurements.

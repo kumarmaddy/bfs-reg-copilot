@@ -20,6 +20,34 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 SOURCE_ID = r"[A-D](?:-[A-Z0-9]+)+"
 CHUNK_ID_RE = re.compile(rf"^({SOURCE_ID}):([0-9a-f]{{12}}):s\d{{3}}:c\d{{3}}$")
 
+# Sections whose text is identical on different pages. The FINTRAC glossary is the same text on the
+# CPR, RBA and STR pages (doc 22 Appendix O), so an answer or a retrieval that lands on any copy
+# supports an item written from another copy. Ids carry the page hash: update the group if a page
+# is re-ingested.
+EQUIVALENT_SECTIONS: tuple[frozenset[str], ...] = (
+    frozenset(
+        {
+            "B-FINTRAC-CPR:d0adc27209c2:s013",
+            "B-FINTRAC-RBA:28117147beb5:s050",
+            "B-FINTRAC-STR:077c462d4b5e:s130",
+        }
+    ),
+)
+
+
+def borrowed_chunk_ok(item_source: str, chunk_id: str) -> bool:
+    """True if the chunk is from another page, from a section identical to one on the item's page.
+
+    Only one copy of such a section is indexed (ADR-0021), so an item written from another copy
+    cites the chunk of the copy that is kept.
+    """
+    section = ":".join(chunk_id.split(":")[:3])
+    return any(
+        section in group and any(s.split(":")[0] == item_source for s in group)
+        for group in EQUIVALENT_SECTIONS
+    )
+
+
 # Minimums from docs/02 section 4.
 MIN_ITEMS = 60
 MIN_ANSWERABLE = 40
@@ -95,7 +123,7 @@ class AnswerableItem(_ItemBase):
             match = CHUNK_ID_RE.match(chunk_id)
             if match is None:
                 raise ValueError(f"{self.id}: malformed chunk id {chunk_id!r}")
-            if match.group(1) != self.source:
+            if match.group(1) != self.source and not borrowed_chunk_ok(self.source, chunk_id):
                 raise ValueError(f"{self.id}: chunk {chunk_id} is not from source {self.source}")
         if len(set(self.supporting_chunks)) != len(self.supporting_chunks):
             raise ValueError(f"{self.id}: duplicate supporting chunk")
@@ -151,7 +179,7 @@ class GoldSet(_Frozen):
                 raise ValueError(f"{item.id}: source {item.source} has no corpus entry")
             prefix = self.corpus[item.source].raw_sha256_prefix
             for chunk_id in item.supporting_chunks:
-                if f":{prefix}:" not in chunk_id:
+                if f":{prefix}:" not in chunk_id and not borrowed_chunk_ok(item.source, chunk_id):
                     raise ValueError(f"{item.id}: chunk {chunk_id} is from another page version")
         return self
 
@@ -237,9 +265,11 @@ def check_against_chunks(gold: GoldSet, curated_root: Path) -> list[str]:
     for item in gold.items:
         if not isinstance(item, AnswerableItem):
             continue
-        known = stored.get(item.source, set())
-        if not known:
-            continue
+        for chunk_id in item.supporting_chunks:
+            known = stored.get(chunk_id.split(":")[0], set())
+            if known and chunk_id not in known:
+                problems.append(f"{item.id}: chunk {chunk_id} not found")
+        continue
         problems += [
             f"{item.id}: chunk {chunk_id} not found"
             for chunk_id in item.supporting_chunks

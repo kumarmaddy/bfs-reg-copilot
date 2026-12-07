@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from bfs_reg_copilot.eval.gold import AnswerableItem, PassRule
+from bfs_reg_copilot.eval.gold import EQUIVALENT_SECTIONS, AnswerableItem, PassRule
 from bfs_reg_copilot.eval.metrics import (
-    EQUIVALENT_SECTIONS,
     cites_support,
     fabricated_citations,
     hit_at_k,

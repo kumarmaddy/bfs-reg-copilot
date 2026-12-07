@@ -280,3 +280,63 @@ def test_load_gold_raises_gold_error_for_bad_yaml(tmp_path: Path) -> None:
     broken.write_text("items: [unclosed", encoding="utf-8")
     with pytest.raises(GoldError):
         load_gold(broken)
+
+
+# -- a chunk of an identical section on another page (doc 22 Appendix W) -------------------------
+
+A_SECTION = f"B-AAA:{SHA}:s003"
+B_SECTION = f"B-BBB:{SHA}:s009"
+
+
+def _two_pages(*items: dict[str, Any]) -> dict[str, Any]:
+    data = _gold(*items)
+    data["corpus"] = {}
+    for source in ("B-AAA", "B-BBB"):
+        data["corpus"][source] = {
+            "raw_sha256_prefix": SHA,
+            "page_date": "2025-09-11",
+            "retrieved": "2026-11-19",
+            "url": f"https://example.test/{source}",
+        }
+    return data
+
+
+def _borrowing() -> dict[str, Any]:
+    return _answerable(id="G-BBB-001", source="B-BBB", supporting_chunks=[f"{A_SECTION}:c001"])
+
+
+def test_a_chunk_of_an_identical_section_on_another_page_is_accepted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import bfs_reg_copilot.eval.gold as gold_module
+
+    monkeypatch.setattr(gold_module, "EQUIVALENT_SECTIONS", (frozenset({A_SECTION, B_SECTION}),))
+    assert len(_validate(_two_pages(_borrowing())).items) == 1
+
+
+def test_a_chunk_of_another_page_is_rejected_when_the_sections_are_not_equivalent() -> None:
+    with pytest.raises(ValueError, match="is not from source B-BBB"):
+        _validate(_two_pages(_borrowing()))
+
+
+def test_a_borrowed_chunk_needs_a_group_that_includes_the_items_own_page(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import bfs_reg_copilot.eval.gold as gold_module
+
+    other = f"B-CCC:{SHA}:s001"
+    monkeypatch.setattr(gold_module, "EQUIVALENT_SECTIONS", (frozenset({A_SECTION, other}),))
+    with pytest.raises(ValueError, match="is not from source B-BBB"):
+        _validate(_two_pages(_borrowing()))
+
+
+def test_chunk_check_looks_for_a_borrowed_chunk_on_the_page_it_belongs_to(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import bfs_reg_copilot.eval.gold as gold_module
+
+    monkeypatch.setattr(gold_module, "EQUIVALENT_SECTIONS", (frozenset({A_SECTION, B_SECTION}),))
+    gold = _validate(_two_pages(_borrowing()))
+    _write_chunks(tmp_path, "B-BBB", SHA, ["s000:c000"])
+    _write_chunks(tmp_path, "B-AAA", SHA, ["s003:c000"])
+    assert check_against_chunks(gold, tmp_path) == [f"G-BBB-001: chunk {A_SECTION}:c001 not found"]

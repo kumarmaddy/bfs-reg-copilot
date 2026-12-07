@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable
 
-from bfs_reg_copilot.eval.gold import AnswerableItem
+from bfs_reg_copilot.eval.gold import EQUIVALENT_SECTIONS, AnswerableItem
 from bfs_reg_copilot.eval.types import PipelineAnswer
 
 DEFAULT_K = 5
@@ -19,21 +19,6 @@ DEFAULT_K = 5
 def section_id(chunk_id: str) -> str:
     """`<source>:<page hash>:s###`: the section of a chunk (its chunks share it)."""
     return ":".join(chunk_id.split(":")[:3])
-
-
-# Sections whose text is identical on different pages. The FINTRAC glossary is the same text on the
-# CPR, RBA and STR pages (doc 22 Appendix O), so an answer or a retrieval that lands on any copy
-# supports an item written from another copy. Ids carry the page hash: update the group if a page
-# is re-ingested.
-EQUIVALENT_SECTIONS: tuple[frozenset[str], ...] = (
-    frozenset(
-        {
-            "B-FINTRAC-CPR:d0adc27209c2:s013",
-            "B-FINTRAC-RBA:28117147beb5:s050",
-            "B-FINTRAC-STR:077c462d4b5e:s130",
-        }
-    ),
-)
 
 
 def _canonical(section: str) -> str:

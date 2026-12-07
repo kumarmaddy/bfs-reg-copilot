@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BFS regulatory copilot</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main>
+  <h1>BFS regulatory copilot</h1>
+  <p class="notice" id="notice">
+    Research assistant over public Canadian regulatory pages (OSFI E-23, B-10, B-13, E-21 and FINTRAC
+    compliance, risk assessment and suspicious transaction guidance). Answers are model output:
+    check every answer against the cited passage on the regulator's own page before relying on it.
+    This is not legal advice and is not affiliated with OSFI or FINTRAC.
+  </p>
+
+  <form id="ask-form">
+    <label for="question">Your question</label>
+    <textarea id="question" name="question" rows="4" maxlength="2000" required
+      placeholder="For example: What does OSFI E-23 expect from a model inventory?"></textarea>
+    <div class="row">
+      <button type="submit" id="ask-button">Ask</button>
+      <span id="progress" role="status"></span>
+      <span class="hint">Do not enter client names, account numbers or other personal data.</span>
+    </div>
+  </form>
+
+  <div id="error" class="error" role="alert" hidden></div>
+
+  <section id="result" hidden>
+    <h2>Answer</h2>
+    <p><span id="outcome" class="badge"></span></p>
+    <div id="answer" class="answer"></div>
+    <h3>Cited passages</h3>
+    <p class="hint">
+      Each citation points to a passage stored from the version of the page at the linked address,
+      retrieved on the date shown. Open the link and read the passage in context.
+    </p>
+    <ol id="citations"></ol>
+  </section>
+
+  <section id="status-panel">
+    <h2>Service status</h2>
+    <table class="status">
+      <tbody id="status-rows"></tbody>
+    </table>
+    <button type="button" id="status-refresh">Check now</button>
+    <span id="status-note" class="hint"></span>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

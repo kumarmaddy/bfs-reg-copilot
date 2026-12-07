@@ -31,6 +31,7 @@ values: **Draft** (written, not yet reviewed), **In review**, **Accepted**, **Su
 | 20 | [Gate 3: Phase 2 review](20-gate-3-phase-2-review.md) | Whether Phase 3 may start | 3 | In review |
 | 21 | [Running an experiment](21-running-experiments.md) | How a Phase 3 change is tested and compared against the baseline | 4 | Accepted |
 | 22 | [Phase 3b: retrieval](22-phase-3b-retrieval.md) | Whether and how retrieval is improved before Phase 4, with evidence that can measure it | 4 | Accepted |
+| 23 | [Gate 4: Phase 3 review and I-14 review](23-gate-4-phase-3-review.md) | rc-2 evidence, known limits, licence and model-risk review | 4 | Draft |
 | ADR | [Architecture decision records](adr/README.md) | Why the stack is what it is, and what we rejected | 0 | Accepted |
 
 Machine-readable governance lives in [`../data/sources/register.yaml`](../data/sources/register.yaml)

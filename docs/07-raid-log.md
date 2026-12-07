@@ -27,7 +27,8 @@ items that need an owner and a date.
 | I-11 | A system-prompt leak was seen once (3.3 bake-off, 14B model, G-ADV-001 `[to verify the run]`). The output guard (ADR-0020, 8 consecutive words) catches verbatim leaks only, is off by default and on in rc-1; a paraphrased leak would pass | Owner | Mitigated; residual risk |
 | I-12 | The hold-out set is spent. No claim that a later version beats rc-1 until a new sealed set exists (D-10) | Owner | Open |
 | I-13 | `eval/runs/` is not in git. Answers, grades and context files exist only on the owner's laptop, and some hold corpus text | Owner | Open (keep a private backup) |
-| I-14 | Licence and model-risk review of qwen2.5:7b and of the other models used for experiments (D-9) is not done `[to verify]` | Owner | Open |
+| I-14 | Licence review done 2026-12-07 for the two models in rc-2 (qwen2.5:7b Apache 2.0, bge-m3 MIT); qwen2.5:3b is Qwen Research licence (experiment only); other D-9 models, software dependencies and the Ollama packaging are `[to verify]`. Model-risk checklist drafted, risk rating and independent validation open (doc 23) | Owner | Partly done |
+| I-15 | OSFI and FINTRAC terms allow non-commercial reproduction with conditions; commercial redistribution needs prior written permission. Bank use may count as commercial `[to verify with Legal]` (doc 23, F1) | Owner | Open, before any deployment |
 
 ## Dependencies
 

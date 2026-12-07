@@ -6,6 +6,7 @@ repos:
         entry: uv run --no-sync python -m pre_commit_hooks.check_yaml
         language: system
         types: [yaml]
+        exclude: ^deploy/helm/[^/]+/templates/ # Helm templates are not plain YAML
       - id: check-added-large-files
         name: check for added large files
         entry: uv run --no-sync python -m pre_commit_hooks.check_added_large_files --maxkb=500

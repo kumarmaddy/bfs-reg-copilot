@@ -1,0 +1,6 @@
+# A one-node local cluster. Record `kubectl version` in the effort log: the node version is kind's default.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: bfs
+nodes:
+  - role: control-plane

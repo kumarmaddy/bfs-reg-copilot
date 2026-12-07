@@ -100,3 +100,47 @@ Phoenix only if prompt-level debugging proves necessary.
 | 4-10 |  |  | 0 |  |
 | 4-11 |  |  |  |  |
 | 4-12 |  |  | 0 |  |
+
+## 12. Notes added during slice 4-2
+
+- Finding F-8: the API ran **without the output guard**, but the rc-2 evidence assumed it on. The API now
+  builds the pipeline with the guard on by default; `BFS_GUARD=0` is the only way to switch it off.
+- Finding F-9: `/ready` waited behind a running question, so a Kubernetes probe could time out and restart
+  a healthy pod. It now waits at most 2 s and reports ready when the pipeline is simply busy.
+- `/status` and `/metrics` are unauthenticated. Slice 4-5 must restrict them (NetworkPolicy or allow-list).
+- Metrics are hand-written Prometheus text, so there is no new dependency and `uv.lock` is unchanged.
+- The corpus fingerprint is read when the backend is first built, so `/status` shows it after the first question.
+- Question text is never logged and never appears in metrics.
+- First measured latency on the laptop (qwen2.5:7b, cold start): 23.5 s for one question. Baseline for 4-6.
+
+## 13. Slice 4-3 runbook: Helm chart on kind
+
+Findings:
+
+- F-10: `db.py` falls back to a development database URL when `BFS_DATABASE_URL` is unset. In a cluster that
+  would be a silent wrong-database failure. The chart therefore reads the URL from a Secret with
+  `optional: false`, so a missing Secret stops the pod from starting.
+- The chart creates no Secret and holds no credentials. Secrets come from outside (a dummy value now; a
+  vault or the cloud's secret store in slice 4-10).
+- Pod hardening: non-root uid 10001, read-only root file system (writable `/tmp` only), no capabilities,
+  no privilege escalation, seccomp `RuntimeDefault`, no service-account token mounted.
+- Probes: startup and liveness use `/health` (the process is up); readiness uses `/ready` (dependencies
+  reachable). A pod without a database must stay running but not ready. That is the expected result in 4-3.
+
+Steps (PowerShell, repository root):
+
+```
+kind create cluster --config deploy/kind/kind-config.yaml
+kubectl config current-context            # expect kind-bfs
+kind load docker-image bfs-reg-copilot:dev --name bfs
+kubectl create secret generic bfs-database --from-literal=url="postgresql://bfs:unused@127.0.0.1:5433/bfs"
+helm lint deploy/helm/bfs-reg-copilot
+helm template bfs deploy/helm/bfs-reg-copilot | kubectl apply --dry-run=client -f -
+helm install bfs deploy/helm/bfs-reg-copilot
+kubectl get pods -w                       # Running, READY 0/1
+kubectl describe pod -l app.kubernetes.io/instance=bfs   # readiness probe failing on /ready, nothing else
+kubectl port-forward svc/bfs-reg-copilot 8082:80
+```
+
+Expected: pod `Running` with `0/1` ready; `/health` ok and the page loads on http://127.0.0.1:8082;
+`/ready` returns 503. Remove everything with `kind delete cluster --name bfs`.

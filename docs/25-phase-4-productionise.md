@@ -372,3 +372,67 @@ curl.exe -s -H "Authorization: Bearer $key" -H "Content-Type: application/json" 
 ```
 
 To undo: `kubectl delete networkpolicy bfs-postgres bfs-bfs-reg-copilot`.
+
+## 19a. Slice 4-5c results (what actually happened)
+
+Evidence from the kind cluster, 2026-12-08:
+
+- Before the policy, a throwaway pod ran `pg_isready -h bfs-postgres`: `accepting connections`.
+- After `kubectl apply` of both policies, the same probe: `no response`. So kind's network plugin
+  enforces NetworkPolicy, and a pod without the application's label cannot reach the database.
+- `kubectl get pods`: application and database both `1/1`, 0 restarts, so the kubelet's probes still
+  pass under the policy.
+- The application log showed the readiness check reaching Ollama on the host
+  (`GET http://host.docker.internal:11434/api/tags` returning 200) every 10 seconds, and `/ready`
+  returning 200, which includes a database check, so the outbound rules for names, database and model
+  port are enough.
+- A real question through the port-forward returned `200`, outcome `answered`, 3 citations, 0
+  unverified, in 25 053 ms. This is the latency baseline for the load test (M3).
+
+`kubectl run` reported "terminated (Error)" for the second probe. That is expected: `pg_isready`
+exits non-zero when it gets no response.
+
+## 20. Slice 4-6: a hosted-model adapter (built and tested against a fake server only)
+
+**Why.** Everything measured so far used the local `qwen2.5:7b`, which answers in about 25 s against
+an M3 target of under 10 s at p95. A bank would not run this model on a laptop, so the route to a
+hosted model has to exist and has to be safe before it is ever used. The owner chose to build and
+test it against a fake hosted server only. No provider is called, no key exists, and no text leaves
+the machine.
+
+**What was built.** `gateway/hosted.py` (the adapter), `gateway/select.py` (the switch),
+ADR-0022 (the decisions), chart settings under `llm:` and a conditional outbound rule. Tests run
+against a real HTTP server on 127.0.0.1 that records requests and replies from a script.
+
+**How to read the design.** The default is unchanged (local model). A hosted model needs a base
+URL, a model, a key from a Secret, and a reviewed-models list that names the model. Any mistake stops
+the server from starting; nothing falls back to the local model quietly.
+
+**What this does not show.**
+- Latency, cost and answer quality of any real hosted model. M3 and M7 on a hosted model remain
+  unmeasured.
+- That a provider accepts the request shape (strict JSON schema, `max_tokens`, `seed`). `[to verify]`
+- That the dev gates pass on a hosted model. They have not been run; F-2 stands: a hosted answer is
+  not an rc-2 answer.
+- Data handling. Questions and retrieved passages leave the cluster on every call. The questions
+  are the sensitive part. Residency, retention, training and logging terms are a decision for the
+  bank, not something this code can settle.
+
+**To use it for real later** (not now): create the I-14 entry for the model; decide the label; create
+the Secret `bfs-llm`; set `llm.provider`, `baseUrl`, `model` and `reviewedModels`; run the gates;
+re-measure M3.
+
+**Check on the cluster (the local model must keep working, and the chart must refuse mistakes).**
+
+```
+$helm = 'docker run --rm -v "${PWD}:/work" -w /work alpine/helm:3.16.2'
+Invoke-Expression "$helm lint deploy/helm/bfs-reg-copilot"
+Invoke-Expression "$helm template bfs deploy/helm/bfs-reg-copilot" | Select-String "BFS_LLM"
+Invoke-Expression "$helm template bfs deploy/helm/bfs-reg-copilot --set llm.provider=openai-compatible"
+Invoke-Expression "$helm template bfs deploy/helm/bfs-reg-copilot --set llm.provider=typo"
+```
+
+Expected: lint passes; the default render has no `BFS_LLM` lines; the hosted render without an
+address stops with `llm.baseUrl is required for a hosted model`; the typo stops with
+`llm.provider must be ollama or openai-compatible`. Then rebuild and redeploy as usual and ask one
+question: the answer must be unchanged, and `/status` must still say `qwen2.5:7b`.

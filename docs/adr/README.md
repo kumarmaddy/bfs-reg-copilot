@@ -25,6 +25,7 @@ would make us revisit it. Format: a short adaptation of MADR. Template: [0000](0
 | [0018](0018-model-gateway-and-baseline-generator.md) | One model gateway, structured answers, and a baseline generator | Accepted |
 | [0019](0019-baseline-api.md) | Baseline API: small, local-only, one request at a time | Accepted |
 | [0021](0021-glossary-entries-as-retrieval-units.md) | Glossary entries as retrieval units, indexed once (amends 0012) | Proposed, on trial (doc 22 App. O, P) |
+| [0022](0022-hosted-model-adapter.md) | A hosted-model adapter behind the gateway, off by default and fail-closed | Proposed |
 
 "Accepted" here means accepted by the project owner at Gate 0 on 2026-11-08. Evidence quoted from
 news articles, job postings and aggregator sites is indicative, not authoritative.

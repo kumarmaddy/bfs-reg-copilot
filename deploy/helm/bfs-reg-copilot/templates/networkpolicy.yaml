@@ -48,4 +48,11 @@ spec:
     - ports:
         - protocol: TCP
           port: {{ .Values.networkPolicy.modelPort }}
+    {{- if eq .Values.llm.provider "openai-compatible" }}
+    # The hosted model (slice 4-6). The provider's address is outside the cluster and may change, so
+    # this is by port only. A bank would narrow it with an egress proxy or private endpoint.
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.networkPolicy.hostedPort }}
+    {{- end }}
 {{- end }}

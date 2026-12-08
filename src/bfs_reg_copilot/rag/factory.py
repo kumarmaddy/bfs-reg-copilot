@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 
 from bfs_reg_copilot.embed.models import BGE_M3
 from bfs_reg_copilot.embed.ollama import OllamaEmbedder
-from bfs_reg_copilot.gateway.ollama import OllamaGateway
+from bfs_reg_copilot.gateway.select import gateway_from_env
 from bfs_reg_copilot.rag.guard import GuardedPipeline
 from bfs_reg_copilot.rag.pipeline import MAX_ANSWER_TOKENS, DbChunkSource, RagPipeline
 from bfs_reg_copilot.rag.prompt import PROMPT_VERSION
@@ -51,7 +51,7 @@ def build_baseline(
     pipeline = RagPipeline(
         retriever,
         DbChunkSource(conn),
-        OllamaGateway(model, think=think),
+        gateway_from_env(model, think),
         k,
         provenance,
         prompt_version,

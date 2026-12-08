@@ -45,6 +45,10 @@ spec:
               value: {{ .Values.ollamaHost | quote }}
             - name: PYTHONDONTWRITEBYTECODE
               value: "1"
+            - name: BFS_RATE_BURST
+              value: {{ .Values.rateLimit.burst | quote }}
+            - name: BFS_RATE_PER_MINUTE
+              value: {{ .Values.rateLimit.perMinute | quote }}
             # Required: without this Secret the pod does not start, so it can never fall back to the
             # development database URL that is the default in the code.
             - name: BFS_DATABASE_URL

@@ -59,6 +59,7 @@ All errors have the shape `{"request_id", "error", "detail"}` and a fixed, safe 
 | 503 | `dependency_unavailable` | The database or the model could not be reached | Check `docker compose ps` and `ollama list`; the next request retries |
 | 500 | `internal` | A bug. The details are in the server log under the request id | Report it |
 | 401 | `unauthorized` | The access key is missing or wrong | Send `Authorization: Bearer <key>` |
+| 429 | `rate_limited` | Too many questions from this client | Wait the number of seconds in `Retry-After` |
 
 ## Probes
 
@@ -77,7 +78,12 @@ The request id, outcome, number of citations, number of unverified citations, la
   `/metrics`; send it as `Authorization: Bearer <key>`. `/health`, `/ready` and the page stay open.
   The server refuses to listen on a non-local address without `--allow-remote` **and** a key. This
   is a gate, not user identity: real user sign-in belongs in front of the service.
-- No TLS in the service itself (terminate it at the ingress), and no rate limit yet (slice 4-5b).
+- A rate limit on `/ask`, per client address: a burst of 3 questions, then 2 a minute
+  (`BFS_RATE_BURST`, `BFS_RATE_PER_MINUTE`; `BFS_RATE_LIMIT=off` disables it, for load tests).
+  A refused question gets `429` with `Retry-After` and never reaches the model. The counters are
+  in memory, per process: with several replicas each counts separately, and callers behind one
+  shared proxy share one allowance until the proxy's forwarded address is trusted.
+- No TLS in the service itself (terminate it at the ingress).
 - No scanning of source documents for injected instructions (RAID I-5).
 - The answer quality is the measured baseline in [doc 17](17-baseline-v1.md): 22 of 32 dev
   questions answered correctly with a verified citation. Roughly one in three answers on the dev

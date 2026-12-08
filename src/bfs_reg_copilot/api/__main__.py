@@ -10,6 +10,7 @@ import sys
 from bfs_reg_copilot.api.app import create_app
 from bfs_reg_copilot.api.auth import KEY_ENV, KeyChecker, WeakKeyError, key_from_env
 from bfs_reg_copilot.api.backend import DEPENDENCY_ERRORS, build_backend
+from bfs_reg_copilot.api.ratelimit import RateConfigError, limiter_from_env
 from bfs_reg_copilot.api.service import AnswerService
 from bfs_reg_copilot.api.status import runtime_info
 
@@ -56,11 +57,16 @@ def main(argv: list[str] | None = None) -> int:
                 "have no authentication."
             )
             return EXIT_REFUSED
+    try:
+        limiter = limiter_from_env()
+    except RateConfigError as exc:
+        print(f"refusing to start: {exc}")
+        return EXIT_REFUSED
     import uvicorn  # imported late so `--help` and the host check work without the server
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     service = AnswerService(build_backend, DEPENDENCY_ERRORS)
-    app = create_app(service, runtime_info(), api_key=key)
+    app = create_app(service, runtime_info(), api_key=key, rate_limiter=limiter)
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
     return EXIT_OK
 

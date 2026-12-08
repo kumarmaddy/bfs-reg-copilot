@@ -19,6 +19,12 @@ database:
   existingSecret: bfs-database
   key: url
 
+rateLimit:
+  # Per client: a burst of questions, then a steady allowance (slice 4-5b). One question takes about
+  # 20 seconds of model time, so the allowance is deliberately small. Per pod: see docs/18.
+  burst: 3
+  perMinute: 2
+
 apiKey:
   # The access key callers must send (slice 4-5). A Secret you create outside the chart; at least 24 characters.
   existingSecret: bfs-api

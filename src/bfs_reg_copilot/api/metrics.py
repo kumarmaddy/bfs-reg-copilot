@@ -58,6 +58,7 @@ class Metrics:
         self._unverified = 0
         self._ready = {"ok": 0, "failed": 0}
         self._auth_failures = 0
+        self._rate_limited = 0
 
     def record_ask(
         self, outcome: str, seconds: float, citations: int = 0, unverified: int = 0
@@ -82,6 +83,10 @@ class Metrics:
     def record_auth_failure(self) -> None:
         with self._lock:
             self._auth_failures += 1
+
+    def record_rate_limited(self) -> None:
+        with self._lock:
+            self._rate_limited += 1
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
@@ -130,6 +135,8 @@ class Metrics:
                 "bfs_auth_failures_total", "counter", "Requests refused for a missing or wrong key."
             )
             lines.append(f"bfs_auth_failures_total {self._auth_failures}")
+            add("bfs_rate_limited_total", "counter", "Questions refused by the rate limit.")
+            lines.append(f"bfs_rate_limited_total {self._rate_limited}")
             add("bfs_info", "gauge", "What is running. The value is always 1.")
             labels = ",".join(f'{k}="{_escape(v)}"' for k, v in sorted(self._info.items()))
             lines.append(f"bfs_info{{{labels}}} 1")

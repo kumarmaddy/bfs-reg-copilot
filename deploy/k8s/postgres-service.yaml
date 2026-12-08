@@ -1,0 +1,16 @@
+# Internal address of the database inside the cluster: bfs-postgres:5432. ClusterIP only, so nothing
+# outside the cluster can reach it (reach it with kubectl port-forward when you need to look inside).
+apiVersion: v1
+kind: Service
+metadata:
+  name: bfs-postgres
+  labels:
+    app.kubernetes.io/name: bfs-postgres
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: bfs-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres

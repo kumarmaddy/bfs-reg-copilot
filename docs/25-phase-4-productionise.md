@@ -179,3 +179,27 @@ The owner chose to skip building on the cloud (slices 4-10 Terraform and 4-11 AK
 a design deep dive will be written as a document: what each cloud step would involve, the order, the risks,
 the controls a bank would expect, and a cost estimate. Nothing in the plan after slice 4-9 depends on a live
 cloud environment. The effort log needs a note that the cloud rows are estimates, not measurements.
+
+## 15. Slice 4-4b runbook: Postgres with pgvector in the cluster
+
+Why a StatefulSet: the database needs a stable name and a disk that survives the pod being replaced; a
+Deployment gives neither. The image is the one in `docker-compose.yml`, so the database version matches the one
+the rc-2 evidence was produced on. The Service is `ClusterIP`, so nothing outside the cluster can reach it.
+
+Finding F-13: the local database holds embeddings from more than one model (the key is `chunk_id` plus `model`)
+and rows for superseded chunk versions. The dump copies all of it; completeness is checked by running the same
+grouped count on both databases after the restore (4-4c), not by assuming 663.
+
+Steps (PowerShell, repository root, the kind cluster running):
+
+```
+$pw = -join ((48..57 + 65..90 + 97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ })
+kubectl create secret generic bfs-postgres --from-literal=password=$pw
+kubectl apply -f deploy/k8s/postgres-service.yaml -f deploy/k8s/postgres-statefulset.yaml
+kubectl rollout status statefulset/bfs-postgres --timeout=240s
+kubectl get pods,pvc
+kubectl exec bfs-postgres-0 -- psql -U bfs -d bfs -c "SELECT version()"
+```
+
+The password is generated on the laptop and lives only in the cluster Secret; the next step reuses it, so keep
+this terminal open or read it back from the Secret.

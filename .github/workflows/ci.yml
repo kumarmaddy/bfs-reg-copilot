@@ -40,3 +40,48 @@ jobs:
       - run: uv run reg-register validate
       - name: Dependency audit
         run: uv run pip-audit
+  image:
+    # Builds the image the way a deployment would, checks it, scans it and records what is in it.
+    # Nothing is pushed: there is no registry and no deployment target yet (docs/25 section 21).
+    runs-on: ubuntu-latest
+    env:
+      UV_VERSION: "0.13.7"
+      # The scanner is a container pinned by digest, not a third-party action. A tag can be moved to
+      # other code: the Trivy action's tags were, in March 2026 (docs/25 section 21). A digest cannot.
+      TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image (not pushed)
+        run: docker build --build-arg UV_VERSION="$UV_VERSION" -t bfs-reg-copilot:ci .
+      - name: Smoke test the container
+        run: |
+          set -euo pipefail
+          # Without a key the server must refuse to start (RAID I-7).
+          if docker run --rm bfs-reg-copilot:ci; then echo "started without a key"; exit 1; fi
+          KEY="$(openssl rand -base64 48 | tr -d '=+/\n')"
+          docker run -d --name bfs -p 8000:8000 -e BFS_API_KEY="$KEY" bfs-reg-copilot:ci
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/health && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8000/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/status)" = "401"
+          test "$(docker exec bfs id -u)" = "10001"
+          docker rm -f bfs
+      - name: Container log (only when the smoke test failed)
+        if: failure()
+        run: docker logs bfs || true
+      - name: Save the image to a file (the scanner reads the file and never gets the Docker socket)
+        run: docker save bfs-reg-copilot:ci -o "$RUNNER_TEMP/image.tar"
+      - name: Scan for known vulnerabilities (a fixable HIGH or CRITICAL fails the build)
+        run: >-
+          docker run --rm
+          -v "$RUNNER_TEMP:/work:ro"
+          -v "$GITHUB_WORKSPACE/ci/trivyignore:/ci/trivyignore:ro"
+          "$TRIVY_IMAGE" image --input /work/image.tar --ignorefile /ci/trivyignore
+          --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress
+      - name: Record the software bill of materials (CycloneDX)
+        run: >-
+          docker run --rm -v "$RUNNER_TEMP:/work" "$TRIVY_IMAGE" image --input /work/image.tar
+          --format cyclonedx --output /work/sbom.cdx.json --no-progress
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: ${{ runner.temp }}/sbom.cdx.json

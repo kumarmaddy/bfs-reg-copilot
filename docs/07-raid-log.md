@@ -30,6 +30,7 @@ items that need an owner and a date.
 | I-14 | Licence review done 2026-12-07 for the two models in rc-2 (qwen2.5:7b Apache 2.0, bge-m3 MIT); qwen2.5:3b is Qwen Research licence (experiment only); other D-9 models, software dependencies and the Ollama packaging are `[to verify]`. Model-risk checklist drafted, risk rating and independent validation open (doc 23) | Owner | Partly done |
 | I-15 | OSFI and FINTRAC terms allow non-commercial reproduction with conditions; commercial redistribution needs prior written permission. Bank use may count as commercial `[to verify with Legal]` (doc 23, F1) | Owner | Open, before any deployment |
 | I-16 | A hosted model sends every question and the retrieved passages to a third party, and is not the validated model (docs/25 F-2). Adapter built and tested against a fake server only (ADR-0022); gates, I-14 entry, residency/retention terms and the label are not done | Owner | Open, before any hosted model is used |
+| I-17 | Image scan: three fixable HIGH findings in the Debian base (OpenSSL QUIC denial of service x2, zstd information disclosure) are ignored until 2026-12-22 because the pinned `python:3.12-slim` has not been rebuilt with the fixes (docs/25 section 21a). Exposure judged low, `[to verify]`. Remove when the base digest is bumped | Owner | Open, expires 2026-12-22 |
 
 ## Dependencies
 

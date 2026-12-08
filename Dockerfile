@@ -28,6 +28,6 @@ EXPOSE 8000
 # Liveness only; Kubernetes uses /health and /ready itself (slice 4-2).
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
     CMD ["python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
-# --allow-remote is needed because the container listens on all its addresses. The API has no
-# authentication yet (RAID I-7, slice 4-4): publish the port to 127.0.0.1 only, never to a network.
+# --allow-remote is needed because the container listens on all its addresses. The server then
+# refuses to start unless BFS_API_KEY is set (RAID I-7, slice 4-5): pass it with -e or a Secret.
 CMD ["python", "-m", "bfs_reg_copilot.api", "--host", "0.0.0.0", "--port", "8000", "--allow-remote"]

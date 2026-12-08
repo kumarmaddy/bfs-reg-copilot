@@ -8,6 +8,7 @@ import logging
 import sys
 
 from bfs_reg_copilot.api.app import create_app
+from bfs_reg_copilot.api.auth import KEY_ENV, KeyChecker, WeakKeyError, key_from_env
 from bfs_reg_copilot.api.backend import DEPENDENCY_ERRORS, build_backend
 from bfs_reg_copilot.api.service import AnswerService
 from bfs_reg_copilot.api.status import runtime_info
@@ -32,20 +33,34 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--allow-remote",
         action="store_true",
-        help="allow a non-local address. The API has no authentication yet: do not use this on a "
-        "shared network.",
+        help=f"allow a non-local address. Requires {KEY_ENV} (at least 24 characters) to be set.",
     )
     args = parser.parse_args(argv)
-    if not is_loopback(args.host) and not args.allow_remote:
-        print(
-            f"refusing to listen on {args.host}: the API has no authentication. "
-            "Use 127.0.0.1, or pass --allow-remote if you accept that."
-        )
-        return EXIT_REFUSED
+    key = key_from_env()
+    if key is not None:
+        try:
+            KeyChecker(key)
+        except WeakKeyError as exc:
+            print(f"refusing to start: {exc}")
+            return EXIT_REFUSED
+    if not is_loopback(args.host):
+        if not args.allow_remote:
+            print(
+                f"refusing to listen on {args.host}: without {KEY_ENV} the API has no "
+                f"authentication. Use 127.0.0.1, or pass --allow-remote and set {KEY_ENV}."
+            )
+            return EXIT_REFUSED
+        if key is None:
+            print(
+                f"refusing to listen on {args.host}: {KEY_ENV} is not set, so the API would "
+                "have no authentication."
+            )
+            return EXIT_REFUSED
     import uvicorn  # imported late so `--help` and the host check work without the server
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    app = create_app(AnswerService(build_backend, DEPENDENCY_ERRORS), runtime_info())
+    service = AnswerService(build_backend, DEPENDENCY_ERRORS)
+    app = create_app(service, runtime_info(), api_key=key)
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
     return EXIT_OK
 

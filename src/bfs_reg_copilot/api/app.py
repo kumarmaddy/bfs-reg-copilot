@@ -12,6 +12,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
+from bfs_reg_copilot.api.auth import KeyChecker
 from bfs_reg_copilot.api.metrics import CONTENT_TYPE, Metrics
 from bfs_reg_copilot.api.schemas import AskRequest, AskResponse, ErrorResponse
 from bfs_reg_copilot.api.service import AnswerService, ServiceError, timed
@@ -31,6 +32,10 @@ PAGE_HEADERS = {
 }
 PAGE_FILES = ("index.html", "app.js", "app.css")
 NO_STORE_PATHS = frozenset({"/ask", "/ready", "/status", "/metrics", "/health"})
+# Everything that costs model time or describes the deployment needs the key. The probes and the
+# page itself stay open: Kubernetes cannot send a key to /health and /ready, and the page holds
+# no data.
+PROTECTED_PATHS = frozenset({"/ask", "/status", "/metrics"})
 
 
 def _error(request_id: str, status: int, kind: str, detail: str) -> JSONResponse:
@@ -45,7 +50,9 @@ def create_app(
     service: AnswerService,
     info: Mapping[str, str] | None = None,
     metrics: Metrics | None = None,
+    api_key: str | None = None,
 ) -> FastAPI:
+    guard = KeyChecker(api_key) if api_key else None
     facts = dict(info or {})
     stats = metrics if metrics is not None else Metrics(facts)
     page = {name: (STATIC / name).read_text(encoding="utf-8") for name in PAGE_FILES}
@@ -63,6 +70,10 @@ def create_app(
             "Answers are model output: check them against the cited passage."
         ),
         lifespan=lifespan,
+        # The interactive docs describe every endpoint: off whenever a key is required.
+        docs_url=None if guard else "/docs",
+        redoc_url=None if guard else "/redoc",
+        openapi_url=None if guard else "/openapi.json",
     )
 
     @app.get("/health")
@@ -120,6 +131,25 @@ def create_app(
             latency_ms=latency_ms,
         )
         return JSONResponse(response.model_dump(mode="json"), headers={"X-Request-ID": request_id})
+
+    @app.middleware("http")
+    async def require_key(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        # A middleware, not a route dependency: the key is checked before the body is parsed, so
+        # an unauthenticated caller learns nothing, not even what a valid request looks like.
+        if (
+            guard is not None
+            and request.url.path in PROTECTED_PATHS
+            and not guard.accepts(request.headers.get("authorization"))
+        ):
+            request_id = uuid.uuid4().hex
+            stats.record_auth_failure()
+            log.info("auth request_id=%s path=%s denied", request_id, request.url.path)
+            denied = _error(request_id, 401, "unauthorized", "A valid access key is required.")
+            denied.headers["WWW-Authenticate"] = "Bearer"
+            return denied
+        return await call_next(request)
 
     @app.middleware("http")
     async def security_headers(

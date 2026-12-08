@@ -242,3 +242,44 @@ Findings and decisions:
   `[to verify]` for the chosen provider). Only the connection string in the Secret changes.
 - The app password is random and exists only in the cluster Secrets; the old development password
   (`bfs_dev`) is not used anywhere in the cluster.
+
+## 17. Slice 4-5a: access key (RAID I-7, part 1)
+
+What changed: one shared access key (`BFS_API_KEY`, at least 24 characters) now protects `/ask`, `/status`
+and `/metrics`, sent as `Authorization: Bearer <key>`. `/health`, `/ready` and the page stay open, because
+Kubernetes cannot send a key to its probes and the page holds no data. The key is checked in a middleware,
+before the request body is parsed, with a constant-time comparison. The interactive API docs are off whenever
+a key is set. Refusals are counted in `bfs_auth_failures_total`. The page has a password field; the key stays in
+that field only (no storage, no cookie).
+
+Fail closed: the server will not listen on a network address unless `--allow-remote` is given **and** a
+strong key is set; the chart requires the key from a Secret (`optional: false`).
+
+Findings:
+
+- F-16: until now anyone who could reach the service could spend model time and read the deployment details.
+- F-17: a shared key is a gate, not an identity. It cannot say who asked, so it cannot support per-user audit
+  or per-user limits. For a bank, user sign-in (single sign-on) belongs in front of this service; the key
+  remains useful as service-to-service protection.
+- F-18: the database password in slice 4-4b was generated with `Get-Random`, which is not a cryptographically
+  secure generator. Acceptable for a throwaway kind cluster; anything shared must use the method below.
+
+Steps (PowerShell, repository root, kind cluster running; the Secret must exist before the chart is applied):
+
+```
+$bytes = New-Object byte[] 32
+[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+$key = [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+','-').Replace('/','_')
+kubectl create secret generic bfs-api --from-literal=key=$key
+$uv = (uv --version).Split(" ")[1]
+docker build --build-arg UV_VERSION=$uv -t bfs-reg-copilot:dev .
+kind load docker-image bfs-reg-copilot:dev --name bfs
+$helm = 'docker run --rm -v "${PWD}:/work" -w /work alpine/helm:3.16.2'
+Invoke-Expression "$helm template bfs deploy/helm/bfs-reg-copilot" | kubectl apply -f -
+kubectl rollout status deployment/bfs-bfs-reg-copilot --timeout=180s
+kubectl port-forward svc/bfs-bfs-reg-copilot 8082:80
+curl.exe -s -o NUL -w "%{http_code}`n" http://127.0.0.1:8082/status
+curl.exe -s -o NUL -w "%{http_code}`n" -H "Authorization: Bearer $key" http://127.0.0.1:8082/status
+```
+
+Expected: `401` without the key, `200` with it; the page asks for the key before it can ask or show status.

@@ -320,3 +320,55 @@ Only `/ask` is limited; probes, the page, `/status` and `/metrics` are not. Metr
 
 **Cluster check.** With the key set, send 4 empty-body POSTs to `/ask`: the first 3 return 422 (they
 passed the limit, then failed validation), the 4th returns 429 with a `Retry-After` header.
+
+**Cluster result (rate limit).** Four empty-body POSTs to `/ask` with the key returned `422, 422, 422, 429`;
+`bfs_rate_limited_total` read 1; the pod showed `BFS_RATE_BURST=3` and `BFS_RATE_PER_MINUTE=2`.
+
+## 19. Slice 4-5c: network rules (NetworkPolicy)
+
+**Why.** By default every pod in a cluster can talk to every other pod. If any one pod is compromised, it
+can try the database. A NetworkPolicy turns that into "deny, except what is listed". It is the cluster's
+version of a firewall rule, and the layer under the access key and the database password.
+
+**What.**
+- `deploy/k8s/postgres-networkpolicy.yaml`: the database accepts connections only from the application
+  pods, only on port 5432, and starts no connections of its own.
+- `templates/networkpolicy.yaml` (switch: `networkPolicy.enabled`): the application pod accepts traffic on
+  8000 from pods in its namespace, and may send only name lookups (kube-dns), database traffic (5432) and
+  traffic to the model port (11434).
+
+**Limits, stated honestly.**
+- NetworkPolicy works on addresses and ports. It cannot separate `/ask` from `/metrics`. Those paths stay
+  protected by the access key; the earlier plan to "restrict /metrics" by network rule is dropped.
+- Any pod in the namespace can reach the application port (the key still applies). Tighten when an ingress
+  controller or Prometheus is installed.
+- The model rule is by port only, because Ollama runs on the host, outside the cluster. A hosted model
+  (slice 4-6) needs its own rule, and that rule is a data-flow decision for the bank's review.
+- A policy does nothing unless the cluster's network plugin enforces it. [to verify] on kind: the
+  before/after check below is the proof.
+
+**Check (PowerShell, repository root).** Prove it was open first, then closed.
+
+```
+$probe = "kubectl run netcheck --rm -i --restart=Never --image=pgvector/pgvector:0.8.0-pg17 --image-pull-policy=IfNotPresent --command -- pg_isready -h bfs-postgres -p 5432 -t 5"
+Invoke-Expression $probe
+kubectl apply -f deploy/k8s/postgres-networkpolicy.yaml
+$helm = 'docker run --rm -v "${PWD}:/work" -w /work alpine/helm:3.16.2'
+Invoke-Expression "$helm template bfs deploy/helm/bfs-reg-copilot" | kubectl apply -f -
+kubectl get networkpolicy
+Invoke-Expression $probe
+kubectl get pods
+```
+
+Expected: the first probe says `accepting connections`; the second says `no response`. The pods stay `1/1`
+with no new restarts. If the second probe still says `accepting connections`, the plugin does not enforce
+policies: record that as a finding and do not claim the control works.
+
+Then confirm the application still works through the policy (port-forward running, key in `$key`):
+
+```
+'{"question":"What does OSFI E-23 require for a model inventory?"}' | Set-Content "$env:TEMP\q.json" -Encoding ascii
+curl.exe -s -H "Authorization: Bearer $key" -H "Content-Type: application/json" -d "@$env:TEMP\q.json" http://localhost:8084/ask
+```
+
+To undo: `kubectl delete networkpolicy bfs-postgres bfs-bfs-reg-copilot`.

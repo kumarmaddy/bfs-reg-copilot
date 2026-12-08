@@ -297,3 +297,26 @@ it satisfied (slow hashes for human-chosen passwords) does not apply to a 256-bi
 created a denial-of-service weakness. The access key is now compared directly, in constant time, over a fixed
 width, with the length checked separately and keys limited to 24 to 200 characters. A regression test requires
 200 rejections to finish in under a second.
+
+## 18. Slice 4-5b: the rate limit
+
+**Why.** One question costs about 20 s of model time and the pipeline answers one at a time. Without a
+limit, one caller (or a loop) can make everyone else wait or get `503 busy`. The limit is a cost and
+availability control, not just a security one.
+
+**What.** A token bucket per client address on `POST /ask`: a burst of 3, then 2 a minute
+(`rateLimit.burst`, `rateLimit.perMinute` in the chart; `BFS_RATE_LIMIT=off` disables it for the load
+test in 4-9). A refused question gets `429 rate_limited` with `Retry-After`, before the body is parsed
+and before the model. It runs after the key check, so strangers cannot use up a real user's allowance.
+Only `/ask` is limited; probes, the page, `/status` and `/metrics` are not. Metric: `bfs_rate_limited_total`.
+
+**Limits, stated honestly.**
+- In memory, per pod: with N replicas the real allowance is N times larger. A shared limit needs a
+  gateway or Redis (cloud design document).
+- The client is the network address. Behind an ingress, all callers look like the proxy until the
+  forwarded address is trusted. That is a deployment step, to be done with TLS/ingress.
+- The key is shared (F-17), so a per-key limit would equal a global one. Per-client keys fix that.
+- Rotating addresses or flooding more than 10,000 addresses can evade it (bounded memory by design).
+
+**Cluster check.** With the key set, send 4 empty-body POSTs to `/ask`: the first 3 return 422 (they
+passed the limit, then failed validation), the 4th returns 429 with a `Retry-After` header.

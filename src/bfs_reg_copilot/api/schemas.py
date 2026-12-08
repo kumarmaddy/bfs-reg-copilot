@@ -45,5 +45,12 @@ class AskResponse(BaseModel):
 
 class ErrorResponse(BaseModel):
     request_id: str
-    error: Literal["busy", "dependency_unavailable", "unusable_output", "internal", "unauthorized"]
+    error: Literal[
+        "busy",
+        "dependency_unavailable",
+        "unusable_output",
+        "internal",
+        "unauthorized",
+        "rate_limited",
+    ]
     detail: str

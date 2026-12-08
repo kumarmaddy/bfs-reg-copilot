@@ -14,6 +14,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from bfs_reg_copilot.api.auth import KeyChecker
 from bfs_reg_copilot.api.metrics import CONTENT_TYPE, Metrics
+from bfs_reg_copilot.api.ratelimit import TokenBuckets
 from bfs_reg_copilot.api.schemas import AskRequest, AskResponse, ErrorResponse
 from bfs_reg_copilot.api.service import AnswerService, ServiceError, timed
 
@@ -51,6 +52,7 @@ def create_app(
     info: Mapping[str, str] | None = None,
     metrics: Metrics | None = None,
     api_key: str | None = None,
+    rate_limiter: TokenBuckets | None = None,
 ) -> FastAPI:
     guard = KeyChecker(api_key) if api_key else None
     facts = dict(info or {})
@@ -131,6 +133,31 @@ def create_app(
             latency_ms=latency_ms,
         )
         return JSONResponse(response.model_dump(mode="json"), headers={"X-Request-ID": request_id})
+
+    @app.middleware("http")
+    async def rate_limit(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        # Registered before require_key, so it runs after it: only callers who hold the key can use
+        # up an allowance, and a stranger can never lock a real user out. It runs before the body is
+        # parsed, so a refused question costs almost nothing and never reaches the model.
+        if rate_limiter is not None and request.method == "POST" and request.url.path == "/ask":
+            client = request.client.host if request.client else "unknown"
+            wait = rate_limiter.take(client)
+            if wait > 0:
+                request_id = uuid.uuid4().hex
+                stats.record_rate_limited()
+                # The client's address is deliberately not logged.
+                log.info("ratelimit request_id=%s denied retry_after=%d", request_id, wait)
+                limited = _error(
+                    request_id,
+                    429,
+                    "rate_limited",
+                    f"Too many questions. Try again in {wait} seconds.",
+                )
+                limited.headers["Retry-After"] = str(wait)
+                return limited
+        return await call_next(request)
 
     @app.middleware("http")
     async def require_key(

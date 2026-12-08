@@ -17,6 +17,10 @@ from typing import Final
 
 KEY_ENV: Final = "BFS_API_KEY"
 MIN_KEY_CHARS: Final = 24
+KDF_HASH_NAME: Final = "sha256"
+KDF_ITERATIONS: Final = 600_000
+KDF_SALT: Final = b"bfs_reg_copilot:api-key:v1"
+KDF_DKLEN: Final = 32
 
 
 class WeakKeyError(ValueError):
@@ -32,7 +36,9 @@ class KeyChecker:
     def __init__(self, key: str) -> None:
         if len(key) < MIN_KEY_CHARS:
             raise WeakKeyError(f"{KEY_ENV} must be at least {MIN_KEY_CHARS} characters long.")
-        self._digest = hashlib.sha256(key.encode("utf-8")).digest()
+        self._digest = hashlib.pbkdf2_hmac(
+            KDF_HASH_NAME, key.encode("utf-8"), KDF_SALT, KDF_ITERATIONS, dklen=KDF_DKLEN
+        )
 
     def accepts(self, authorization: str | None) -> bool:
         """True only for a header of the form `Bearer <the key>`."""
@@ -41,5 +47,11 @@ class KeyChecker:
         scheme, _, supplied = authorization.partition(" ")
         if scheme.lower() != "bearer" or not supplied.strip():
             return False
-        candidate = hashlib.sha256(supplied.strip().encode("utf-8")).digest()
+        candidate = hashlib.pbkdf2_hmac(
+            KDF_HASH_NAME,
+            supplied.strip().encode("utf-8"),
+            KDF_SALT,
+            KDF_ITERATIONS,
+            dklen=KDF_DKLEN,
+        )
         return hmac.compare_digest(candidate, self._digest)

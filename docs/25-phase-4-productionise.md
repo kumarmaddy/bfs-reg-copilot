@@ -203,3 +203,42 @@ kubectl exec bfs-postgres-0 -- psql -U bfs -d bfs -c "SELECT version()"
 
 The password is generated on the laptop and lives only in the cluster Secret; the next step reuses it, so keep
 this terminal open or read it back from the Secret.
+
+## 16. Slice 4-4 results: database in the cluster
+
+Measured on the laptop, 2026-12-08:
+
+- Dump: `pg_dump -Fc` of the local `bfs` database, 6,735,657 bytes, SHA-256
+  `EBCB0D7FB0A7A2336446863CE635D40B099512F33D6423E03832B2242C846DA8`, kept outside the repository in a private
+  folder. `git status` was empty afterwards.
+- Transfer check: the hash inside the pod equalled the hash on the laptop.
+- Restore: `pg_restore --no-owner --exit-on-error` into the empty `bfs` database of the StatefulSet pod; no
+  errors; pgvector 0.8.0 present; the dump was deleted from the pod afterwards.
+- Reconciliation (identical on the local and the cluster database):
+
+  | model | superseded chunk | rows |
+  |---|---|---|
+  | bge-m3 | yes | 74 |
+  | bge-m3 | no | 663 |
+  | qwen3-embedding:0.6b | yes | 74 |
+  | qwen3-embedding:0.6b | no | 513 |
+
+  The app uses bge-m3 only; the qwen3 rows are a partial earlier experiment (513 of 663 current chunks).
+- Persistence: deleting the database pod and waiting for its replacement left 663 current chunks in place.
+- Wiring: the app Secret was re-created with the in-cluster address `bfs-postgres:5432` and the app pod
+  restarted (a running pod does not re-read a changed Secret). `/ready` returned 200 for the first time:
+  database, bge-m3 and qwen2.5:7b reachable; Ollama on the laptop is reachable from a kind pod as
+  `host.docker.internal:11434`.
+- End to end through the cluster: one answered question and one correctly refused question; counters in
+  `/metrics` matched.
+
+Findings and decisions:
+
+- F-13 (closed): extra embedding rows are explained by a second model and by superseded chunk versions.
+- F-14: the dump holds regulator text under licence conditions (I-15). It stays outside git and outside every
+  image. `.gitignore` now ignores `*.dump` and `backups/` as a second guard.
+- F-15: a database pod in the cluster is a learning setup. A production deployment would use a managed
+  PostgreSQL service (backups, patching, failover and encryption become the provider's job; pgvector support
+  `[to verify]` for the chosen provider). Only the connection string in the Secret changes.
+- The app password is random and exists only in the cluster Secrets; the old development password
+  (`bfs_dev`) is not used anywhere in the cluster.

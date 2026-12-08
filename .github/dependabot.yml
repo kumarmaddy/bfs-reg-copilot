@@ -12,3 +12,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Moving Python is a deliberate slice (docs/25 section 21b). Re-pinning the digest of
+      # python:3.12-slim stays allowed.
+      - dependency-name: python
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"

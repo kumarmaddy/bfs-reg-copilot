@@ -533,3 +533,31 @@ depend on the day it runs, which defeats the pin).
 **What closes it.** When Dependabot proposes a new base digest, merge it, rescan, and delete the three
 entries. If that has not happened by 2026-12-22, Trivy stops ignoring them and CI fails: the
 exception cannot be forgotten. RAID I-17 tracks it.
+
+## 21b. Slice 4-7 follow-up: Dependabot proposed a different Python (PR #102)
+
+**What happened (2026-12-08).** Once the Dockerfile was digest-pinned and Dependabot's Docker
+ecosystem was on, Dependabot opened "bump python from 3.12-slim to 3.15-slim". Two checks failed on
+it, and both were right to:
+
+- `test_the_base_images_and_the_frontend_are_pinned_by_digest` failed, because the Dockerfile no
+  longer said `python:3.12-slim`. That test exists so the image's Python cannot change by accident.
+- The scan failed with 5 HIGH findings in Python packaging tooling that comes with the 3.15 image
+  (msgpack, setuptools, urllib3), not in the application's own 33 dependencies, which were clean.
+  `[to verify]` exactly which files carry them; it does not matter for the decision below.
+
+**Why the bump is wrong, not just failing.** A tag change from 3.12 to 3.15 changes the language
+version the service runs on. Everything measured so far (the tests, mypy, ruff, the evaluation
+evidence) was done on 3.12. Moving Python is a deliberate change with its own slice: update
+`.python-version`, `requires-python`, the lock file, ruff and mypy targets, the CI interpreter and the
+Dockerfile together, then run the gates. A dependency bot cannot do that, and a green merge of it would
+have shipped an untested interpreter.
+
+**Finding F-23.** Dependabot treats `python:3.12-slim` as a version to be raised, not a moving tag to be
+re-pinned. Fix: `.github/dependabot.yml` now ignores major and minor Python updates for the Docker
+ecosystem, so only digest updates for 3.12-slim are proposed. `[to verify]` when the first digest-only
+pull request arrives: the 2026-12-22 exception expiry (RAID I-17) depends on it. If Dependabot does
+not propose it, bump the digest by hand as in section 21a.
+
+**Decision.** PR #102 was closed without merging. The strict test stays as it is: when Python is
+upgraded on purpose, the test changes in the same slice, which is the point of having it.

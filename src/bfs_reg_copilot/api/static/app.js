@@ -13,6 +13,7 @@
   var citationList = document.getElementById("citations");
   var statusRows = document.getElementById("status-rows");
   var statusNote = document.getElementById("status-note");
+  var keyBox = document.getElementById("access-key");
   var timer = null;
   var lastReady = null;
 
@@ -36,6 +37,14 @@
   }
 
   function day(iso) { return String(iso).slice(0, 10); }
+
+  // The key lives only in the field on this page. It is sent as a header and never kept anywhere else.
+  function authHeaders(extra) {
+    var headers = extra || {};
+    var key = keyBox.value.trim();
+    if (key) { headers["Authorization"] = "Bearer " + key; }
+    return headers;
+  }
 
   function showError(message) {
     errorBox.textContent = message;
@@ -88,6 +97,7 @@
   }
 
   function errorMessage(status, body) {
+    if (status === 401) { return "The access key is missing or wrong."; }
     if (status === 422) { return "The question must be between 1 and 2000 characters."; }
     if (body && typeof body.detail === "string") { return body.detail; }
     return "The request failed (" + status + "). Try again.";
@@ -103,7 +113,7 @@
     var status = 0;
     fetch("/ask", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ question: question })
     }).then(function (response) {
       status = response.status;
@@ -147,13 +157,23 @@
     row("Up for", Math.round(s.uptime_s) + " s");
   }
 
+  function renderLocked(ready) {
+    statusRows.textContent = "";
+    if (ready === true) { row("Ready", "yes: database, embedding model and generator reachable", "ok"); }
+    else if (ready === false) { row("Ready", "no: a dependency is unavailable", "bad"); }
+    else { row("Ready", "not checked yet"); }
+    row("Details", "enter the access key above and press Check now");
+  }
+
   // /ready asks the dependencies, so it runs on load and on request, not on a timer.
   function refreshStatus(checkReady) {
     var readyStep = checkReady ? fetch("/ready").then(function (r) { lastReady = r.status === 200; }) : Promise.resolve();
     readyStep.catch(function () { lastReady = false; }).then(function () {
-      return fetch("/status").then(function (r) { return r.json(); });
+      return fetch("/status", { headers: authHeaders() }).then(function (r) {
+        return r.status === 401 ? null : r.json();
+      });
     }).then(function (s) {
-      renderStatus(s, lastReady);
+      if (s === null) { renderLocked(lastReady); } else { renderStatus(s, lastReady); }
       statusNote.textContent = "Updated " + new Date().toLocaleTimeString();
     }).catch(function () {
       statusRows.textContent = "";

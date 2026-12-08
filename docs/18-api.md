@@ -58,6 +58,7 @@ All errors have the shape `{"request_id", "error", "detail"}` and a fixed, safe 
 | 503 | `busy` | Another question is being answered (one at a time) | Retry after the `Retry-After` seconds |
 | 503 | `dependency_unavailable` | The database or the model could not be reached | Check `docker compose ps` and `ollama list`; the next request retries |
 | 500 | `internal` | A bug. The details are in the server log under the request id | Report it |
+| 401 | `unauthorized` | The access key is missing or wrong | Send `Authorization: Bearer <key>` |
 
 ## Probes
 
@@ -72,8 +73,11 @@ The request id, outcome, number of citations, number of unverified citations, la
 ## Limits to know about
 
 - One question at a time; others wait up to 60 seconds, then get `503 busy`.
-- No authentication or TLS; the server refuses to listen on a non-local address unless you pass
-  `--allow-remote`. Do not do that on a shared network.
+- One shared access key (`BFS_API_KEY`, at least 24 characters) protects `/ask`, `/status` and
+  `/metrics`; send it as `Authorization: Bearer <key>`. `/health`, `/ready` and the page stay open.
+  The server refuses to listen on a non-local address without `--allow-remote` **and** a key. This
+  is a gate, not user identity: real user sign-in belongs in front of the service.
+- No TLS in the service itself (terminate it at the ingress), and no rate limit yet (slice 4-5b).
 - No scanning of source documents for injected instructions (RAID I-5).
 - The answer quality is the measured baseline in [doc 17](17-baseline-v1.md): 22 of 32 dev
   questions answered correctly with a verified citation. Roughly one in three answers on the dev

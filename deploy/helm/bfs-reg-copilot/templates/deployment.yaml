@@ -53,6 +53,14 @@ spec:
                   name: {{ .Values.database.existingSecret }}
                   key: {{ .Values.database.key }}
                   optional: false
+            # Required: without the Secret the pod does not start, and the server itself refuses to
+            # listen on a network address without a key.
+            - name: BFS_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.apiKey.existingSecret }}
+                  key: {{ .Values.apiKey.key }}
+                  optional: false
           startupProbe:
             httpGet:
               path: /health

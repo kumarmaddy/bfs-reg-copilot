@@ -19,6 +19,11 @@ database:
   existingSecret: bfs-database
   key: url
 
+apiKey:
+  # The access key callers must send (slice 4-5). A Secret you create outside the chart; at least 24 characters.
+  existingSecret: bfs-api
+  key: key
+
 service:
   port: 80
 

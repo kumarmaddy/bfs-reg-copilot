@@ -7,6 +7,7 @@ h2 { font-size: 1.15rem; margin: 1.5rem 0 .5rem; }
 h3 { font-size: 1rem; margin: 1.25rem 0 .25rem; }
 .notice { border-left: 4px solid var(--warn); padding: .5rem .75rem; color: var(--muted); }
 label { display: block; font-weight: 600; margin: 1rem 0 .25rem; }
+input[type="password"] { width: 100%; box-sizing: border-box; font: inherit; padding: .4rem .5rem; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
 textarea { width: 100%; box-sizing: border-box; font: inherit; padding: .5rem; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
 .row { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-top: .5rem; }
 button { font: inherit; padding: .4rem 1rem; border-radius: 6px; border: 1px solid var(--line); background: var(--fg); color: var(--bg); cursor: pointer; }

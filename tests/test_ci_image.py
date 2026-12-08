@@ -118,3 +118,12 @@ def test_the_chart_can_run_an_image_by_digest_and_still_defaults_to_the_local_ta
     assert "{{- if .Values.image.digest }}" in deployment
     assert 'printf "%s@%s" .Values.image.repository .Values.image.digest' in deployment
     assert 'required "image.tag is required"' in deployment
+
+
+def test_dependabot_may_re_pin_the_python_image_but_not_change_its_version() -> None:
+    config = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
+    (docker,) = [u for u in config["updates"] if u["package-ecosystem"] == "docker"]
+    rules = [r for r in docker.get("ignore", []) if r["dependency-name"] == "python"]
+    assert rules, "a language-version bump must be a deliberate slice, not a bot pull request"
+    ignored = set(rules[0]["update-types"])
+    assert {"version-update:semver-major", "version-update:semver-minor"} <= ignored

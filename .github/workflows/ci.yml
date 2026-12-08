@@ -81,7 +81,7 @@ jobs:
         run: >-
           docker run --rm -v "$RUNNER_TEMP:/work" "$TRIVY_IMAGE" image --input /work/image.tar
           --format cyclonedx --output /work/sbom.cdx.json --no-progress
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sbom-cyclonedx
           path: ${{ runner.temp }}/sbom.cdx.json

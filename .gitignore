@@ -36,3 +36,7 @@ models/
 
 eval/runs/
 retrieval-*.csv
+
+# Private database dumps and backups: never commit (slice 4-4)
+*.dump
+backups/

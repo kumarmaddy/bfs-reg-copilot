@@ -23,6 +23,20 @@ networkPolicy:
   # Who may talk to the pod (slice 4-5c). Needs a network plugin that enforces NetworkPolicy.
   enabled: true
   modelPort: 11434 # the model server's port; must match ollamaHost
+  hostedPort: 443 # used only when llm.provider is a hosted model
+
+llm:
+  # Which model answers (slice 4-6). "ollama" is the local model all evidence was measured on.
+  # "openai-compatible" is a hosted model: it needs the four settings below and sends the question
+  # and the retrieved passages to that provider (docs/adr/0022). Only models whose licence and
+  # model-risk review exist may be listed in reviewedModels.
+  provider: ollama
+  baseUrl: "" # https address of the provider's API, for example https://example/v1
+  model: "" # a dated model name where the provider offers one
+  reviewedModels: "" # comma-separated; the model above must be on this list
+  apiKey:
+    existingSecret: bfs-llm # a Secret you create outside the chart
+    key: key
 
 rateLimit:
   # Per client: a burst of questions, then a steady allowance (slice 4-5b). One question takes about

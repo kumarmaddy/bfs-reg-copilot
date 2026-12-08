@@ -83,6 +83,10 @@ The request id, outcome, number of citations, number of unverified citations, la
   A refused question gets `429` with `Retry-After` and never reaches the model. The counters are
   in memory, per process: with several replicas each counts separately, and callers behind one
   shared proxy share one allowance until the proxy's forwarded address is trusted.
+- The model is the local one unless `BFS_LLM_PROVIDER=openai-compatible` is set with an address,
+  a model, a key and a reviewed-models list (slice 4-6, ADR-0022). A hosted model sends every
+  question and the retrieved passages to that provider; the settings are checked before the server
+  starts, and `/ready` makes no provider call.
 - No TLS in the service itself (terminate it at the ingress).
 - No scanning of source documents for injected instructions (RAID I-5).
 - The answer quality is the measured baseline in [doc 17](17-baseline-v1.md): 22 of 32 dev

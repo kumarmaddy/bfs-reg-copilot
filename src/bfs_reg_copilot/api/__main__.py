@@ -13,6 +13,8 @@ from bfs_reg_copilot.api.backend import DEPENDENCY_ERRORS, build_backend
 from bfs_reg_copilot.api.ratelimit import RateConfigError, limiter_from_env
 from bfs_reg_copilot.api.service import AnswerService
 from bfs_reg_copilot.api.status import runtime_info
+from bfs_reg_copilot.gateway.hosted import LlmConfigError
+from bfs_reg_copilot.gateway.select import check_config
 
 EXIT_OK = 0
 EXIT_REFUSED = 2
@@ -60,6 +62,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         limiter = limiter_from_env()
     except RateConfigError as exc:
+        print(f"refusing to start: {exc}")
+        return EXIT_REFUSED
+    try:
+        check_config()
+    except LlmConfigError as exc:
         print(f"refusing to start: {exc}")
         return EXIT_REFUSED
     import uvicorn  # imported late so `--help` and the host check work without the server

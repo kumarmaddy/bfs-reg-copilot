@@ -1,3 +1,6 @@
+{{- if not (has .Values.llm.provider (list "ollama" "openai-compatible")) }}
+{{- fail "llm.provider must be ollama or openai-compatible" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -49,6 +52,23 @@ spec:
               value: {{ .Values.rateLimit.burst | quote }}
             - name: BFS_RATE_PER_MINUTE
               value: {{ .Values.rateLimit.perMinute | quote }}
+            {{- if eq .Values.llm.provider "openai-compatible" }}
+            # A hosted model (slice 4-6). The key is required from a Secret, never a value.
+            - name: BFS_LLM_PROVIDER
+              value: {{ .Values.llm.provider | quote }}
+            - name: BFS_LLM_BASE_URL
+              value: {{ required "llm.baseUrl is required for a hosted model" .Values.llm.baseUrl | quote }}
+            - name: BFS_LLM_MODEL
+              value: {{ required "llm.model is required for a hosted model" .Values.llm.model | quote }}
+            - name: BFS_LLM_REVIEWED_MODELS
+              value: {{ required "llm.reviewedModels is required for a hosted model" .Values.llm.reviewedModels | quote }}
+            - name: BFS_LLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.llm.apiKey.existingSecret }}
+                  key: {{ .Values.llm.apiKey.key }}
+                  optional: false
+            {{- end }}
             # Required: without this Secret the pod does not start, so it can never fall back to the
             # development database URL that is the default in the code.
             - name: BFS_DATABASE_URL

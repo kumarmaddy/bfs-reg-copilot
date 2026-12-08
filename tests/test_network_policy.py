@@ -57,10 +57,13 @@ def test_the_app_policy_allows_only_names_the_database_and_the_model_port() -> N
     assert "app.kubernetes.io/name: bfs-postgres" in TEMPLATE
     assert "port: {{ .Values.networkPolicy.modelPort }}" in TEMPLATE
     assert "port: 8000" in TEMPLATE
-    # One inbound rule and exactly three outbound rules: names, database, model.
+    # One inbound rule and three outbound rules: names, database, model. A fourth, for a hosted
+    # model, exists only inside the `llm.provider` condition (slice 4-6).
     assert TEMPLATE.count("\n    - from:") == 1
     assert TEMPLATE.count("\n    - to:") == 2
-    assert TEMPLATE.count("\n    - ports:") == 1
+    assert TEMPLATE.count("\n    - ports:") == 2
+    hosted = TEMPLATE.split('{{- if eq .Values.llm.provider "openai-compatible" }}')[1]
+    assert hosted.count("\n    - ports:") == 1
 
 
 def test_the_app_policy_selects_the_same_pods_as_the_deployment() -> None:

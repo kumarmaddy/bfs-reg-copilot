@@ -19,6 +19,14 @@ from bfs_reg_copilot.store.loader import corpus_fingerprint
 # it should surface as a 500, not be hidden as "try again".
 DEPENDENCY_ERRORS: tuple[type[Exception], ...] = (GatewayError, EmbedError, db.Error)
 
+# What each failure is called in logs and metrics, so an operator can tell which dependency failed
+# (finding F-11). Fixed names only: an error's own text is never used as a label.
+DEPENDENCY_NAMES: dict[type[Exception], str] = {
+    GatewayError: "generator",
+    EmbedError: "embedding_model",
+    db.Error: "database",
+}
+
 # rc-1 and rc-2 were measured with the output guard on, so the service runs with it on. Set
 # BFS_GUARD=0 only for an experiment: the guard is what withholds uncited answers.
 GUARD_ENV: Final = "BFS_GUARD"

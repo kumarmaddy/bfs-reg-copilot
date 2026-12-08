@@ -25,6 +25,7 @@ OUTCOMES: Final = (
     "unusable_output",
     "internal",
 )
+DEPENDENCIES: Final = ("database", "embedding_model", "generator", "unknown")
 CONTENT_TYPE: Final = "text/plain; version=0.0.4; charset=utf-8"
 
 
@@ -59,6 +60,42 @@ class Metrics:
         self._ready = {"ok": 0, "failed": 0}
         self._auth_failures = 0
         self._rate_limited = 0
+        self._dependency_failures = dict.fromkeys(DEPENDENCIES, 0)
+        self._last_ready: bool | None = None
+        self._in_progress = 0
+        self._model_calls = 0
+        self._model_tokens = {"prompt": 0, "completion": 0}
+        self._model_bucket_counts = [0] * len(BUCKETS)
+        self._model_count = 0
+        self._model_sum = 0.0
+
+    def ask_started(self) -> None:
+        with self._lock:
+            self._in_progress += 1
+
+    def ask_finished(self) -> None:
+        with self._lock:
+            self._in_progress = max(0, self._in_progress - 1)
+
+    def record_dependency_failure(self, dependency: str) -> None:
+        label = dependency if dependency in self._dependency_failures else "unknown"
+        with self._lock:
+            self._dependency_failures[label] += 1
+
+    def record_model_usage(
+        self, prompt_tokens: int, completion_tokens: int, seconds: float
+    ) -> None:
+        """What one question cost the model: tokens in and out, and the time the model took."""
+        with self._lock:
+            self._model_calls += 1
+            self._model_tokens["prompt"] += max(0, prompt_tokens)
+            self._model_tokens["completion"] += max(0, completion_tokens)
+            self._model_count += 1
+            self._model_sum += seconds
+            for i, bound in enumerate(BUCKETS):
+                if seconds <= bound:
+                    self._model_bucket_counts[i] += 1
+                    break
 
     def record_ask(
         self, outcome: str, seconds: float, citations: int = 0, unverified: int = 0
@@ -79,6 +116,7 @@ class Metrics:
     def record_ready(self, ok: bool) -> None:
         with self._lock:
             self._ready["ok" if ok else "failed"] += 1
+            self._last_ready = ok
 
     def record_auth_failure(self) -> None:
         with self._lock:
@@ -99,6 +137,14 @@ class Metrics:
                     "p50": percentile(recent, 0.50),
                     "p95": percentile(recent, 0.95),
                 },
+                "in_progress": self._in_progress,
+                "model": {
+                    "calls": self._model_calls,
+                    "prompt_tokens": self._model_tokens["prompt"],
+                    "completion_tokens": self._model_tokens["completion"],
+                    "seconds": round(self._model_sum, 3),
+                },
+                "dependency_failures": dict(self._dependency_failures),
             }
 
     def render(self) -> str:
@@ -137,6 +183,39 @@ class Metrics:
             lines.append(f"bfs_auth_failures_total {self._auth_failures}")
             add("bfs_rate_limited_total", "counter", "Questions refused by the rate limit.")
             lines.append(f"bfs_rate_limited_total {self._rate_limited}")
+            add(
+                "bfs_dependency_failures_total",
+                "counter",
+                "Failures of something we depend on, by which one.",
+            )
+            for dependency, n in self._dependency_failures.items():
+                lines.append(f'bfs_dependency_failures_total{{dependency="{dependency}"}} {n}')
+            if self._last_ready is not None:
+                add("bfs_last_ready_ok", "gauge", "1 if the latest readiness check passed, else 0.")
+                lines.append(f"bfs_last_ready_ok {int(self._last_ready)}")
+            add(
+                "bfs_asks_in_progress",
+                "gauge",
+                "Questions accepted and not yet finished, including any waiting their turn.",
+            )
+            lines.append(f"bfs_asks_in_progress {self._in_progress}")
+            add("bfs_model_calls_total", "counter", "Questions that called the model.")
+            lines.append(f"bfs_model_calls_total {self._model_calls}")
+            add("bfs_model_tokens_total", "counter", "Tokens used by the model, by direction.")
+            for kind, n in self._model_tokens.items():
+                lines.append(f'bfs_model_tokens_total{{kind="{kind}"}} {n}')
+            add(
+                "bfs_model_duration_seconds",
+                "histogram",
+                "Time the model took per question. The rest of a question's time is retrieval.",
+            )
+            model_running = 0
+            for bound, n in zip(BUCKETS, self._model_bucket_counts, strict=True):
+                model_running += n
+                lines.append(f'bfs_model_duration_seconds_bucket{{le="{bound:g}"}} {model_running}')
+            lines.append(f'bfs_model_duration_seconds_bucket{{le="+Inf"}} {self._model_count}')
+            lines.append(f"bfs_model_duration_seconds_sum {self._model_sum:.6f}")
+            lines.append(f"bfs_model_duration_seconds_count {self._model_count}")
             add("bfs_info", "gauge", "What is running. The value is always 1.")
             labels = ",".join(f'{k}="{_escape(v)}"' for k, v in sorted(self._info.items()))
             lines.append(f"bfs_info{{{labels}}} 1")

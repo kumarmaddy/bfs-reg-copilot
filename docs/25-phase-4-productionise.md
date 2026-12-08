@@ -561,3 +561,44 @@ not propose it, bump the digest by hand as in section 21a.
 
 **Decision.** PR #102 was closed without merging. The strict test stays as it is: when Python is
 upgraded on purpose, the test changes in the same slice, which is the point of having it.
+
+## 22. Slice 4-8: seeing the running system (roadmap)
+
+**Why.** A deployed service has to answer four questions without anyone opening a terminal: is it
+up, is it fast, what does it cost, is it still giving good answers. Section 3 listed the signals. This
+section says how they are built, in four slices, each reviewable on its own.
+
+| Slice | What | Why this order |
+|---|---|---|
+| 4-8a | The app reports more about itself: which dependency failed (F-11), tokens and model time per question, questions in progress | Everything after it only displays or alerts on these numbers |
+| 4-8b | Prometheus and Grafana on kind: scrape `/metrics` with the access key, a dashboard and alert rules kept as files | Needs 4-8a's numbers; images pinned by digest, as in 4-7 |
+| 4-8c | The canary: about 10 gold questions sent to the running service on a schedule, results exposed as metrics | Health shows the service is fast; only the canary shows the answers are still good |
+| 4-8d | Traces (OpenTelemetry): one question, one trace | Optional: the model-time metric already shows where the time goes. Decide after seeing the dashboard |
+
+## 22a. Slice 4-8a: what the service reports about itself
+
+**Why.** Before this slice, a failed readiness check said "a dependency is unavailable" and nothing
+more: finding F-11. An operator at 2 a.m. had to guess among the database, the embedding model and the
+generator. And nothing said what a question cost, which M7 and the hosted-model decision (slice 4-6)
+both need.
+
+**What.**
+- **Which dependency failed.** The log line now reads `dependency=database error=OperationalError`
+  (the fixed name plus the exception's type, never its message, which can contain addresses or
+  passwords). The same fixed name is a metric label: `bfs_dependency_failures_total{dependency=...}`.
+  The response to the caller is unchanged and says nothing about internals.
+- **What a question cost.** `bfs_model_tokens_total{kind="prompt"|"completion"}`,
+  `bfs_model_calls_total` and the histogram `bfs_model_duration_seconds`. They count every question that
+  called the model, including refused ones and ones whose reply was unusable: those cost tokens too.
+  Retrieval time is the difference: total duration minus model duration.
+- **How busy.** `bfs_asks_in_progress` counts questions accepted and not finished, including any
+  waiting for their turn (the service answers one at a time).
+- **Readiness.** `bfs_last_ready_ok` is 1 or 0 for the latest check, so an alert can say "not ready".
+- `/status` gains `model`, `dependency_failures` and `in_progress`. Its existing fields are unchanged.
+
+**What does not change.** No question or answer text enters any metric or log (a test checks it).
+Labels have a fixed, small set of values, so a failure cannot create endless new series.
+
+**Limits.** Counters reset when the pod restarts; Prometheus handles that. "Model time" is what the
+gateway measured, so for a hosted model it includes the network. Cost in money needs a price per token,
+which depends on the provider and is not set here.

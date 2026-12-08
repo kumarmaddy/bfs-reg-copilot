@@ -57,6 +57,8 @@ def create_app(
     guard = KeyChecker(api_key) if api_key else None
     facts = dict(info or {})
     stats = metrics if metrics is not None else Metrics(facts)
+    if service.usage_sink is None:
+        service.usage_sink = stats.record_model_usage
     page = {name: (STATIC / name).read_text(encoding="utf-8") for name in PAGE_FILES}
 
     @asynccontextmanager
@@ -91,6 +93,8 @@ def create_app(
             service.ready()
         except ServiceError as exc:
             stats.record_ready(False)
+            if exc.dependency:
+                stats.record_dependency_failure(exc.dependency)
             return _error(request_id, exc.status, exc.kind, exc.detail)
         stats.record_ready(True)
         return JSONResponse({"status": "ready"})
@@ -100,16 +104,26 @@ def create_app(
         # The id is always generated here; a client-supplied one could forge log lines.
         request_id = uuid.uuid4().hex
         started = time.monotonic()
+        stats.ask_started()
         try:
             result, latency_ms = timed(lambda: service.ask(body.question))
         except ServiceError as exc:
             stats.record_ask(exc.kind, time.monotonic() - started)
-            log.info("ask request_id=%s error=%s", request_id, exc.kind)
+            if exc.dependency:
+                stats.record_dependency_failure(exc.dependency)
+            log.info(
+                "ask request_id=%s error=%s dependency=%s",
+                request_id,
+                exc.kind,
+                exc.dependency or "-",
+            )
             return _error(request_id, exc.status, exc.kind, exc.detail)
         except Exception:
             stats.record_ask("internal", time.monotonic() - started)
             log.exception("ask request_id=%s unexpected failure", request_id)
             return _error(request_id, 500, "internal", "Unexpected error.")
+        finally:
+            stats.ask_finished()
         stats.record_ask(
             result.outcome, latency_ms / 1000, len(result.citations), result.unverified
         )

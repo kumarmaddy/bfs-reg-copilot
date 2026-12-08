@@ -1,0 +1,26 @@
+# Who may talk to the database (slice 4-5c). Needs a network plugin that enforces NetworkPolicy:
+# see docs/25 section 19 for the before/after check that proves it on your cluster.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: bfs-postgres
+  labels:
+    app.kubernetes.io/name: bfs-postgres
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: bfs-postgres
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Only the application pods, and only on the database port.
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: bfs-reg-copilot
+      ports:
+        - protocol: TCP
+          port: 5432
+  # The database starts no connections of its own, so nothing is allowed out.
+  egress: []

@@ -1,0 +1,51 @@
+{{- if .Values.networkPolicy.enabled }}
+# What the application pod may receive and send (slice 4-5c). NetworkPolicy works on addresses and
+# ports only: it cannot tell /ask from /metrics. The access key protects those paths (slice 4-5a).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "bfs.fullname" . }}
+  labels:
+    {{- include "bfs.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "bfs.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Pods in this namespace only. Add the ingress controller's namespace here when one is installed.
+    - from:
+        - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: 8000
+  egress:
+    # Name lookups.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # The database.
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: bfs-postgres
+      ports:
+        - protocol: TCP
+          port: 5432
+    # The model server (Ollama on the host). The address is outside the cluster, so this is limited by
+    # port only. A hosted model (slice 4-6) needs its own rule.
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.networkPolicy.modelPort }}
+{{- end }}

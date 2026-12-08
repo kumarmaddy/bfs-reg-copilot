@@ -10,12 +10,13 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
 from bfs_reg_copilot.api.schemas import Citation, Outcome
 from bfs_reg_copilot.eval.types import PipelineAnswer
+from bfs_reg_copilot.gateway.types import Usage
 from bfs_reg_copilot.rag.output import MALFORMED, UNKNOWN
 
 log = logging.getLogger("bfs_reg_copilot.api")
@@ -24,11 +25,12 @@ log = logging.getLogger("bfs_reg_copilot.api")
 class ServiceError(Exception):
     """A failure the API reports with a fixed, safe message. Never carries internals."""
 
-    def __init__(self, kind: str, status: int, detail: str) -> None:
+    def __init__(self, kind: str, status: int, detail: str, dependency: str | None = None) -> None:
         super().__init__(detail)
         self.kind = kind
         self.status = status
         self.detail = detail
+        self.dependency = dependency  # which dependency failed: a fixed name, never an error text
 
 
 class AnsweringPipeline(Protocol):
@@ -71,13 +73,25 @@ class AnswerService:
         dependency_errors: tuple[type[Exception], ...],
         lock_timeout_s: float = 60.0,
         ready_wait_s: float = 2.0,
+        dependency_names: Mapping[type[Exception], str] | None = None,
     ) -> None:
         self._factory = factory
         self._dependency_errors = dependency_errors
+        self._dependency_names = dict(dependency_names or {})
+        # Called with (prompt tokens, completion tokens, model seconds) after every question that
+        # called the model, whatever its outcome: a refused or unusable reply still cost tokens.
+        self.usage_sink: Callable[[int, int, float], None] | None = None
         self._lock_timeout_s = lock_timeout_s
         self._ready_wait_s = ready_wait_s
         self._lock = threading.Lock()
         self._backend: Backend | None = None
+
+    def _dependency(self, exc: Exception) -> str:
+        """The fixed name of the dependency an exception came from, for logs and metrics."""
+        for kind, name in self._dependency_names.items():
+            if isinstance(exc, kind):
+                return name
+        return "unknown"
 
     def _acquire(self) -> None:
         if not self._lock.acquire(timeout=self._lock_timeout_s):
@@ -118,27 +132,49 @@ class AnswerService:
             self._backend_or_build().pipeline.check_ready()
         except self._dependency_errors as exc:
             self._reset()
-            log.warning("not ready: %s", type(exc).__name__)
+            dependency = self._dependency(exc)
+            log.warning("not ready: dependency=%s error=%s", dependency, type(exc).__name__)
             raise ServiceError(
-                "dependency_unavailable", 503, "A dependency is unavailable."
+                "dependency_unavailable", 503, "A dependency is unavailable.", dependency
             ) from exc
         finally:
             self._lock.release()
 
     def ask(self, question: str) -> AskResult:
         self._acquire()
+        pipeline: AnsweringPipeline | None = None
+        before: Usage | None = None
         try:
             backend = self._backend_or_build()
-            answer = backend.pipeline.answer(question)
+            pipeline = backend.pipeline
+            before = _usage_of(pipeline)
+            answer = pipeline.answer(question)
             return self._to_result(answer, backend.provenance)
         except self._dependency_errors as exc:
             self._reset()  # the next request starts from a fresh connection
-            log.warning("dependency failed: %s", type(exc).__name__)
+            dependency = self._dependency(exc)
+            log.warning("dependency failed: dependency=%s error=%s", dependency, type(exc).__name__)
             raise ServiceError(
-                "dependency_unavailable", 503, "A dependency is unavailable."
+                "dependency_unavailable", 503, "A dependency is unavailable.", dependency
             ) from exc
         finally:
+            self._report_usage(pipeline, before)
             self._lock.release()
+
+    def _report_usage(self, pipeline: AnsweringPipeline | None, before: Usage | None) -> None:
+        """Tell the sink what this question cost. Never allowed to break an answer."""
+        if self.usage_sink is None or pipeline is None or before is None:
+            return
+        try:
+            after = _usage_of(pipeline)
+            if after is not None and after.calls > before.calls:
+                self.usage_sink(
+                    after.prompt_tokens - before.prompt_tokens,
+                    after.completion_tokens - before.completion_tokens,
+                    after.seconds - before.seconds,
+                )
+        except Exception:
+            log.warning("recording model usage failed", exc_info=True)
 
     @staticmethod
     def _to_result(answer: PipelineAnswer, provenance: ProvenanceSource) -> AskResult:
@@ -152,6 +188,14 @@ class AnswerService:
         unverified = len(answer.cited_chunks) - len(citations)
         outcome: Outcome = "answered" if citations else "uncited"
         return AskResult(outcome, answer.text, citations, unverified)
+
+
+def _usage_of(pipeline: AnsweringPipeline) -> Usage | None:
+    """A copy of the running totals, if this pipeline keeps them (the real ones do)."""
+    usage = getattr(pipeline, "usage", None)
+    if not isinstance(usage, Usage):
+        return None
+    return Usage(usage.calls, usage.prompt_tokens, usage.completion_tokens, usage.seconds)
 
 
 def timed(fn: Callable[[], AskResult]) -> tuple[AskResult, int]:

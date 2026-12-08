@@ -283,3 +283,17 @@ curl.exe -s -o NUL -w "%{http_code}`n" -H "Authorization: Bearer $key" http://12
 ```
 
 Expected: `401` without the key, `200` with it; the page asks for the key before it can ask or show status.
+
+## 17a. Slice 4-5a follow-up: a bot-suggested fix that had to be replaced
+
+CodeQL flagged SHA-256 on the access key. GitHub's automatic "Potential fix" commit replaced it with
+PBKDF2 at 600,000 rounds and was merged with the PR. Measured on the laptop-class sandbox: about 130 ms of CPU
+for every rejected request, so roughly 8 bad requests per second saturate one core; and because the check runs
+inside the event loop, 8 concurrent bad callers raised `/health` latency from 2 ms to about 2.5 s, close to the
+3 s liveness timeout, so Kubernetes could restart a healthy pod.
+
+Finding F-19: an automatic security fix is a contribution like any other and needs the same review. The rule
+it satisfied (slow hashes for human-chosen passwords) does not apply to a 256-bit random token, and applying it
+created a denial-of-service weakness. The access key is now compared directly, in constant time, over a fixed
+width, with the length checked separately and keys limited to 24 to 200 characters. A regression test requires
+200 rejections to finish in under a second.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,7 +14,13 @@ from fastapi.testclient import TestClient
 
 from bfs_reg_copilot.api.__main__ import EXIT_OK, EXIT_REFUSED, main
 from bfs_reg_copilot.api.app import STATIC, create_app
-from bfs_reg_copilot.api.auth import KEY_ENV, MIN_KEY_CHARS, KeyChecker, WeakKeyError
+from bfs_reg_copilot.api.auth import (
+    KEY_ENV,
+    MAX_KEY_CHARS,
+    MIN_KEY_CHARS,
+    KeyChecker,
+    WeakKeyError,
+)
 from bfs_reg_copilot.api.schemas import Citation
 from bfs_reg_copilot.api.service import AnswerService, Backend
 from bfs_reg_copilot.eval.types import PipelineAnswer
@@ -85,6 +92,30 @@ def test_the_checker_accepts_only_the_exact_key_as_a_bearer_header() -> None:
     assert not checker.accepts(f"Basic {GOOD_KEY}")
     assert not checker.accepts(GOOD_KEY)
     assert not checker.accepts(f"Bearer {GOOD_KEY}x")
+
+
+def test_a_key_that_is_too_long_is_refused() -> None:
+    with pytest.raises(WeakKeyError):
+        KeyChecker("a" * (MAX_KEY_CHARS + 1))
+    KeyChecker("a" * MAX_KEY_CHARS)
+
+
+def test_rejecting_bad_keys_is_cheap() -> None:
+    # A slow key-stretching function here would let a few bad callers starve the whole server
+    # (the event loop runs this check), so 200 rejections must cost almost nothing.
+    checker = KeyChecker(GOOD_KEY)
+    started = time.perf_counter()
+    for _ in range(200):
+        assert not checker.accepts(f"Bearer {WRONG_KEY}")
+    assert time.perf_counter() - started < 1.0
+
+
+def test_oversize_or_padded_credentials_never_match() -> None:
+    checker = KeyChecker(GOOD_KEY)
+    assert not checker.accepts("Bearer " + "x" * 1_000_000)
+    assert not checker.accepts(f"Bearer {GOOD_KEY}\0")
+    assert not checker.accepts(f"Bearer {GOOD_KEY[:-1]}")
+    assert not checker.accepts("Bearer " + GOOD_KEY * 20)
 
 
 def test_a_short_key_is_refused() -> None:

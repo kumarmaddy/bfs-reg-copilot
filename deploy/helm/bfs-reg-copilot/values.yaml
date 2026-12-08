@@ -5,7 +5,8 @@ replicaCount: 1
 
 image:
   repository: bfs-reg-copilot
-  tag: dev # never "latest"; slice 4-7 replaces this with an immutable digest
+  tag: dev # never "latest"; used for the local kind cluster
+  digest: "" # sha256:... of a pushed image; when set it replaces the tag
   pullPolicy: IfNotPresent
 
 release: dev # shown on the page and in /metrics (BFS_RELEASE)

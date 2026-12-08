@@ -1,0 +1,24 @@
+# Vulnerability exceptions for the image scan (slice 4-7). Empty is the goal.
+#
+# A fixable HIGH or CRITICAL finding fails the build. The first answer is to fix it: bump the base
+# image digest in the Dockerfile (Dependabot proposes it weekly) or the dependency in uv.lock.
+#
+# Only when a fix does not exist for this image, add the finding here. Rules, checked by a test:
+#   - a comment line above it says WHY it does not apply or cannot be fixed, and who decided
+#   - the line is `<ID> exp:YYYY-MM-DD`, and the date is no more than 90 days away
+# Trivy stops ignoring an entry on its expiry date, so an exception cannot be forgotten.
+
+# OpenSSL: denial of service through unbounded QUIC frame queueing. Fixed in Debian 3.5.10-1~deb13u1,
+# but python:3.12-slim (3.12.16, built 2026-11-24) has not been rebuilt with it. This service speaks
+# TLS over TCP only and does not enable QUIC [to verify for Python's ssl module]. Accepted by the
+# owner on 2026-12-08 for 14 days; remove when the base digest is bumped (docs/25 21a, RAID I-17).
+CVE-2026-107494 exp:2026-12-22
+
+# OpenSSL: denial of service through a memory leak in QUIC stream handling. Same fix, same reason,
+# same owner decision as CVE-2026-107494 above.
+CVE-2026-124709 exp:2026-12-22
+
+# zstd (libzstd1): information disclosure through an uninitialised buffer. Fixed in
+# 1.5.7+dfsg-1+deb13u1, not yet in the base image. The service does not decompress zstd data from
+# outside [to verify]. Same owner decision and expiry as above.
+CVE-2026-124851 exp:2026-12-22

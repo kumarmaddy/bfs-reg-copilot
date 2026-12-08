@@ -436,3 +436,100 @@ Expected: lint passes; the default render has no `BFS_LLM` lines; the hosted ren
 address stops with `llm.baseUrl is required for a hosted model`; the typo stops with
 `llm.provider must be ollama or openai-compatible`. Then rebuild and redeploy as usual and ask one
 question: the answer must be unchanged, and `/status` must still say `qwen2.5:7b`.
+
+## 21. Slice 4-7: build, scan and record the image in CI
+
+**Why.** A release should answer three questions: what is in it, is any of it known to be
+vulnerable, and can it be rebuilt. We also have to say what we trust to answer them. The trust
+question became concrete on 2026-03-19, when the Trivy GitHub Action's version tags were re-pointed
+to credential-stealing code (advisory GHSA-69fq-xp46-6x23). Pipelines that used the action by tag ran
+it. The lesson for this slice: a tag is a name, a digest is content.
+
+**What.** A new `image` job in `.github/workflows/ci.yml`: build, container smoke test, scan,
+software bill of materials. See ADR-0023 for the decisions and alternatives.
+
+- The scanner is `ghcr.io/aquasecurity/trivy:0.69.3`, referenced **by digest**, run as a container.
+  No third-party action is used in the job.
+- A fixable HIGH or CRITICAL finding fails the build. Exceptions go in `ci/trivyignore` with a reason
+  and an expiry.
+- The SBOM (CycloneDX JSON) is uploaded as the `sbom-cyclonedx` artefact of each run.
+- The Dockerfile's two base images and its frontend are pinned by digest (taken from the owner's own
+  build log of 2026-12-08). Dependabot now watches the Dockerfile.
+- The chart accepts `image.digest`; when set it replaces the tag. kind keeps using the local `dev` tag
+  until an image is pushed to a registry.
+- **Not done: pushing.** No registry or deployment target exists. Recorded as a decision, not a gap.
+
+**Findings.**
+- F-20: the existing workflow references `astral-sh/setup-uv@v7` by tag. It is third-party, and the
+  Trivy case shows why that is a weakness. Follow-up: pin every action by commit SHA, taking the SHAs
+  from an authenticated `gh api` call, and let Dependabot keep them current.
+- F-21: the base image was `python:3.12-slim` by tag and the Dockerfile said so as a `[to verify]`.
+  It is now a digest, which freezes the operating-system packages until Dependabot or a scan failure
+  prompts an update.
+- F-22: `UV_VERSION` had to be remembered for every build (it caused a failed build on 2026-12-08).
+  The workflow now sets it once. The local command is unchanged.
+
+**Limits, stated honestly.**
+- A clean scan means no *known, fixable* HIGH or CRITICAL finding according to the scanner's database
+  today. It is not a statement that the image is secure.
+- The Trivy version is the highest the advisory lists as safe, as read on 2026-12-08 from a stored
+  copy of the page. `[to verify]` whether a newer safe release exists before the next bump.
+- The first CI run is the first real run of the scan. Run it by hand first (below).
+
+**Steps (PowerShell, repository root, Docker running).**
+
+1. Get the scanner's digest from your own machine and check it a second way.
+
+```
+docker pull ghcr.io/aquasecurity/trivy:0.69.3
+docker image inspect ghcr.io/aquasecurity/trivy:0.69.3 --format "{{index .RepoDigests 0}}"
+docker buildx imagetools inspect ghcr.io/aquasecurity/trivy:0.69.3
+```
+
+The two digests must be identical. Then apply the slice with it:
+
+```
+& $py "$env:USERPROFILE\Downloads\apply_phase4_slice7.py" --trivy-digest sha256:<the digest>
+```
+
+2. Run the same scan the pipeline will run, before pushing.
+
+```
+$uv = (uv --version) -replace '^uv\s+','' -replace '\s.*',''
+docker build --build-arg UV_VERSION=$uv -t bfs-reg-copilot:ci .
+docker save bfs-reg-copilot:ci -o "$env:TEMP\image.tar"
+$trivy = "ghcr.io/aquasecurity/trivy:0.69.3@sha256:<the digest>"
+docker run --rm -v "${env:TEMP}:/work:ro" -v "${PWD}/ci/trivyignore:/ci/trivyignore:ro" $trivy image --input /work/image.tar --ignorefile /ci/trivyignore --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress
+```
+
+Exit code 0 and an empty table is a pass. A finding names a package and a fixed version: bump the
+base-image digest or the dependency; do not add an exception first.
+
+3. After the first green CI run on the pull request, make the `image` job a required check
+   (repository settings, branch protection `protect-main`), so a red scan blocks a merge.
+
+## 21a. Slice 4-7 results: the first scan, and a time-boxed exception
+
+**What happened (2026-12-08, by hand, before the first CI run).** The scan of the image built from the
+digest-pinned `python:3.12-slim` (Debian 13.8) exited 1 with 7 HIGH findings, all fixable, all in the
+operating-system layer: OpenSSL (`openssl`, `libssl3t64`, `openssl-provider-legacy`, 3.5.9 to 3.5.10)
+for CVE-2026-107494 and CVE-2026-124709, and `libzstd1` for CVE-2026-124851. The 33 Python packages had
+no findings and no secrets were found. The pin had frozen the packages at the base image's build date;
+Debian has published fixes since.
+
+**The planned fix did not work.** Pulling `python:3.12-slim` again returned the same digest
+(`sha256:5b5fe805...`, Python 3.12.16, built 2026-11-24). The upstream image has not been rebuilt with
+the fixed packages, so there was nothing newer to pin. Lesson: "bump the digest" is the first answer
+but depends on the upstream publisher; the scan can find a fix that the base image does not yet carry.
+
+**Decision (owner, 2026-12-08): a time-boxed exception, not a hidden one.** Three entries in
+`ci/trivyignore`, each with a reason and an expiry of 2026-12-22 (14 days). The reasoning: the
+OpenSSL findings are denial of service in QUIC handling, and this service uses TLS over TCP only; the
+zstd finding is an information disclosure in decompression the service does not perform. `[to verify]`
+that Python's `ssl` module does not use OpenSSL's QUIC code, and that nothing in the image
+decompresses zstd data from outside. Rejected: `apt-get upgrade` in the Dockerfile (a build would then
+depend on the day it runs, which defeats the pin).
+
+**What closes it.** When Dependabot proposes a new base digest, merge it, rescan, and delete the three
+entries. If that has not happened by 2026-12-22, Trivy stops ignoring them and CI fails: the
+exception cannot be forgotten. RAID I-17 tracks it.

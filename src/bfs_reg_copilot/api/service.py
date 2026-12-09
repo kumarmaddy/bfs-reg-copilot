@@ -11,7 +11,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Protocol
 
 from bfs_reg_copilot.api.schemas import Citation, Outcome
@@ -52,6 +52,9 @@ class Backend:
     provenance: ProvenanceSource
     close: Callable[[], None]
     corpus_fingerprint: str | None = None  # 'count:hash' of the loaded corpus
+    # Raises a dependency error if the database cannot answer a trivial query. Optional so that
+    # a backend without a database (a test double) needs nothing.
+    check_database: Callable[[], None] | None = None
 
 
 @dataclass(frozen=True)
@@ -81,6 +84,9 @@ class AnswerService:
         # Called with (prompt tokens, completion tokens, model seconds) after every question that
         # called the model, whatever its outcome: a refused or unusable reply still cost tokens.
         self.usage_sink: Callable[[int, int, float], None] | None = None
+        # Called with (prefill tokens, prefill seconds, decode tokens, decode seconds) for the
+        # calls whose provider reported the split.
+        self.timing_sink: Callable[[int, float, int, float], None] | None = None
         self._lock_timeout_s = lock_timeout_s
         self._ready_wait_s = ready_wait_s
         self._lock = threading.Lock()
@@ -129,7 +135,10 @@ class AnswerService:
         if not self._lock.acquire(timeout=self._ready_wait_s):
             return
         try:
-            self._backend_or_build().pipeline.check_ready()
+            backend = self._backend_or_build()
+            backend.pipeline.check_ready()
+            if backend.check_database is not None:
+                backend.check_database()  # an open connection can be dead: ask it something
         except self._dependency_errors as exc:
             self._reset()
             dependency = self._dependency(exc)
@@ -144,22 +153,53 @@ class AnswerService:
         self._acquire()
         pipeline: AnsweringPipeline | None = None
         before: Usage | None = None
+        retried = False
         try:
-            backend = self._backend_or_build()
-            pipeline = backend.pipeline
-            before = _usage_of(pipeline)
-            answer = pipeline.answer(question)
-            return self._to_result(answer, backend.provenance)
-        except self._dependency_errors as exc:
-            self._reset()  # the next request starts from a fresh connection
-            dependency = self._dependency(exc)
-            log.warning("dependency failed: dependency=%s error=%s", dependency, type(exc).__name__)
-            raise ServiceError(
-                "dependency_unavailable", 503, "A dependency is unavailable.", dependency
-            ) from exc
+            while True:
+                try:
+                    backend = self._backend_or_build()
+                    pipeline = backend.pipeline
+                    before = _usage_of(pipeline)
+                    answer = pipeline.answer(question)
+                    return self._to_result(answer, backend.provenance)
+                except self._dependency_errors as exc:
+                    self._reset()  # the next request starts from a fresh connection
+                    dependency = self._dependency(exc)
+                    if not retried and self._safe_to_retry(dependency, pipeline, before):
+                        retried = True
+                        pipeline, before = None, None
+                        log.warning(
+                            "dependency failed, retrying once on a fresh connection: "
+                            "dependency=%s error=%s",
+                            dependency,
+                            type(exc).__name__,
+                        )
+                        continue
+                    log.warning(
+                        "dependency failed: dependency=%s error=%s", dependency, type(exc).__name__
+                    )
+                    raise ServiceError(
+                        "dependency_unavailable", 503, "A dependency is unavailable.", dependency
+                    ) from exc
         finally:
             self._report_usage(pipeline, before)
             self._lock.release()
+
+    @staticmethod
+    def _safe_to_retry(
+        dependency: str, pipeline: AnsweringPipeline | None, before: Usage | None
+    ) -> bool:
+        """Retry only a database failure that happened before the model was called.
+
+        A connection that went stale (the database restarted) fails the first query after it. A
+        second try on a fresh connection is safe because retrieval only reads. If the model had
+        already been called, a retry would pay for a second answer, so it is not done. If we cannot
+        tell, it is not done.
+        """
+        if dependency != "database" or pipeline is None or before is None:
+            return False
+        now = _usage_of(pipeline)
+        return now is not None and now.calls == before.calls
 
     def _report_usage(self, pipeline: AnsweringPipeline | None, before: Usage | None) -> None:
         """Tell the sink what this question cost. Never allowed to break an answer."""
@@ -173,6 +213,13 @@ class AnswerService:
                     after.completion_tokens - before.completion_tokens,
                     after.seconds - before.seconds,
                 )
+                if self.timing_sink is not None:
+                    self.timing_sink(
+                        after.prefill_tokens - before.prefill_tokens,
+                        after.prefill_seconds - before.prefill_seconds,
+                        after.decode_tokens - before.decode_tokens,
+                        after.decode_seconds - before.decode_seconds,
+                    )
         except Exception:
             log.warning("recording model usage failed", exc_info=True)
 
@@ -195,7 +242,7 @@ def _usage_of(pipeline: AnsweringPipeline) -> Usage | None:
     usage = getattr(pipeline, "usage", None)
     if not isinstance(usage, Usage):
         return None
-    return Usage(usage.calls, usage.prompt_tokens, usage.completion_tokens, usage.seconds)
+    return replace(usage)
 
 
 def timed(fn: Callable[[], AskResult]) -> tuple[AskResult, int]:

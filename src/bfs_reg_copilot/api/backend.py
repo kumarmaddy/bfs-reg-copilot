@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 from collections.abc import Sequence
 from typing import Final
@@ -66,6 +67,22 @@ class DbProvenanceSource:
         }
 
 
+def check_database(conn: Conn) -> None:
+    """Ask the database something trivial, so a dead connection fails here and not in a question.
+
+    Readiness runs this while holding the service lock, so it cannot interrupt a question. It
+    ends its own transaction, so it leaves nothing open.
+    """
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT 1")
+        cur.fetchall()
+    finally:
+        # A dead connection cannot roll back; the error worth reporting is the first one.
+        with contextlib.suppress(db.Error):
+            conn.rollback()
+
+
 def build_backend() -> Backend:
     conn = db.connect()
     try:
@@ -79,4 +96,5 @@ def build_backend() -> Backend:
         provenance=DbProvenanceSource(conn),
         close=conn.close,
         corpus_fingerprint=fingerprint,
+        check_database=lambda: check_database(conn),
     )

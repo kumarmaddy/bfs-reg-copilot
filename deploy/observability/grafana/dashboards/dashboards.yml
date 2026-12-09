@@ -1,0 +1,10 @@
+# Tells Grafana to load the dashboard files in this folder (slice 4-8b). Dashboards are code: change
+# the JSON file, apply the ConfigMap, restart Grafana. Edits made in the browser are not kept.
+apiVersion: 1
+providers:
+  - name: bfs
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/provisioning/dashboards

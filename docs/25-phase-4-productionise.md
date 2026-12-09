@@ -644,3 +644,117 @@ leaves these empty; the blended figure from 4-8a still works there.
   `retrying once on a fresh connection`.
 - Readiness now fails when the database blips. With one replica that changes little (questions fail
   either way), and it makes the alert truthful.
+
+## 23. Slice 4-8b: Prometheus and Grafana on kind
+
+**Why.** Slice 4-8a made the service report numbers. Numbers nobody looks at do not run a service. This
+slice adds the two standard tools that collect them and show them: Prometheus keeps the history (it
+asks the service for its numbers every 15 seconds), Grafana draws it. Alert rules say in advance what
+"something is wrong" means, so it is decided calmly and not at 2 a.m.
+
+**Versions chosen (checked 2026-12-09, `[to verify]` that the tags exist when you pull them).**
+- Prometheus **3.13.5**: 3.13 is the long-term-support line, with security fixes to 2027-07-31. A bank
+  pilot should not have to upgrade every six weeks. Source: endoflife.date, a stored copy. 3.13.6
+  (released 2026-12-04, with Go and dependency security fixes) was not yet on Docker Hub, Quay or GHCR
+  when checked on 2026-12-09, so 3.13.5 is pinned. See finding F-30.
+- Grafana **13.3.2**: supported to 2027-07-20. Grafana has no long-term line, so expect to move it.
+- Both images are pinned by digest, as in slice 4-7. The tag is there so a person can read it.
+
+**What is where.**
+
+| File | What it is |
+|---|---|
+| `deploy/observability/prometheus/prometheus.yml` | What to scrape, how often, and the key (read from a file, never written down) |
+| `deploy/observability/prometheus/rules.yml` | Eight alert rules, each with what, why and where to look first |
+| `deploy/observability/grafana/datasources/datasource.yml` | The one data source: Prometheus |
+| `deploy/observability/grafana/dashboards/` | The dashboard as a JSON file, and the file that tells Grafana to load it |
+| `deploy/k8s/observability/prometheus.yaml`, `grafana.yaml` | The two Deployments and Services, hardened like the app |
+| `deploy/k8s/observability/networkpolicy.yaml` | Who may talk to them |
+| `tests/test_observability.py` | Checks all of the above, with no cluster |
+
+**Choices worth defending.**
+- *The dashboard is code.* The JSON file is the only copy; Grafana is told not to keep browser edits. A
+  reviewer reads a change as a diff, and a deleted dashboard comes back on the next apply.
+- *Every alert and panel is checked against the metrics the service really exposes* (a test). A renamed
+  metric breaks the build instead of silently emptying a graph.
+- *The scrape key comes from the existing Secret `bfs-api`*, mounted read-only as a file. Prometheus
+  needs no second copy of it and the key is in no ConfigMap.
+- *Nothing leaves the cluster.* Grafana's update checks, usage reports and news feed are off, and
+  its network rule allows only Prometheus and name lookups. Prometheus may reach only the service.
+- *The alert for slow answers is expected to fire on this hardware.* The target is 10 seconds and the
+  local model needs about 13 to 20. That is the M3 result, shown on the dashboard, not a defect.
+
+**Run it (PowerShell, from the repo root).**
+
+1. Get and record the digests, as you did for Trivy. Use the first `Digest:` line of each:
+
+```powershell
+docker pull prom/prometheus:v3.13.5
+docker buildx imagetools inspect prom/prometheus:v3.13.5
+docker pull grafana/grafana:13.3.2
+docker buildx imagetools inspect grafana/grafana:13.3.2
+```
+
+2. Apply the slice, passing the two digests: `& $py <path>\apply_phase4_slice8b.py --prometheus-digest sha256:... --grafana-digest sha256:...`
+3. Check the alert rules and the configuration with Prometheus's own checker:
+
+```powershell
+docker run --rm -v "${PWD}/deploy/observability/prometheus:/p:ro" --entrypoint promtool prom/prometheus:v3.13.5 check rules /p/rules.yml
+```
+
+4. Create the Grafana password (a Secret, never a file) and load the configuration:
+
+```powershell
+$b = New-Object byte[] 24; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+$gp = [Convert]::ToBase64String($b)
+kubectl create secret generic bfs-grafana --from-literal=admin-password=$gp
+$gp   # store it in your password manager now; it can be read back from the Secret later
+kubectl create configmap bfs-prometheus-config --from-file=deploy/observability/prometheus --dry-run=client -o yaml | kubectl apply -f -
+kubectl create configmap bfs-grafana-datasources --from-file=deploy/observability/grafana/datasources --dry-run=client -o yaml | kubectl apply -f -
+kubectl create configmap bfs-grafana-dashboards --from-file=deploy/observability/grafana/dashboards --dry-run=client -o yaml | kubectl apply -f -
+```
+
+5. Start both and open them:
+
+```powershell
+kubectl apply -f deploy/k8s/observability/
+kubectl rollout status deploy/bfs-prometheus
+kubectl rollout status deploy/bfs-grafana
+kubectl port-forward svc/bfs-prometheus 9090:9090     # one terminal
+kubectl port-forward svc/bfs-grafana 3000:3000        # another terminal
+```
+
+**What to see.** Prometheus, `http://localhost:9090/targets`: `bfs-reg-copilot` is UP. The Alerts page
+lists the eight rules. Grafana, `http://localhost:3000` (user `admin`, the password above): the
+dashboard "BFS Reg Copilot - service overview". Ask two questions through the service; the panels fill.
+Then break it on purpose: scale Postgres to 0 and wait three minutes. `BfsNotReady` fires, the Ready tile
+turns red, and the alerts table lists it. Scale Postgres back and it clears.
+
+**Changing something later.** Edit the file, then repeat the matching `kubectl create configmap ... |
+kubectl apply` line and `kubectl rollout restart deploy/bfs-prometheus` (or `bfs-grafana`).
+
+**Findings.**
+- **F-26: no Alertmanager.** Alerts exist and are visible, but nothing sends them to a person. A real
+  deployment routes them to the bank's on-call tool. Left to the cloud design document, because the
+  receiver is a bank choice.
+- **F-27: the scrape target is one Service.** With several replicas each scrape would reach a different
+  pod and the graphs would mix them. At that point scrape pods individually. Today there is one pod.
+- **F-28: history is lost when the Prometheus pod is replaced** (the data volume is temporary). Fine for
+  kind; production needs a persistent volume or a managed service.
+- **F-30: Prometheus is one patch behind.** 3.13.6 fixes a Go `net/http` vulnerability, several
+  dependency vulnerabilities and an open redirect in the web page; 3.13.5 does not. The risk is limited
+  here: Prometheus has no external address (ClusterIP only, reached by port-forward), its network rule
+  admits only Grafana, and the admin and lifecycle endpoints are off (a test checks it). **Action:** when
+  3.13.6 appears on Docker Hub, take its first `Digest:` line, change the tag and digest in
+  `deploy/k8s/observability/prometheus.yaml` and apply. Run the image scan from section 21 against the
+  pinned image first if you want evidence rather than reasoning.
+- **F-29: the image tags were checked against a stored copy of the release pages.** The digest you
+  verify at step 1 is what is actually trusted.
+
+**Limits.** Grafana runs with a read-only root filesystem and no plugins; if a future Grafana version
+needs another writable folder, the symptom is a crash-looping pod and the fix is one more temporary
+volume. Network rules do nothing on a cluster without a policy-enforcing network plugin (section 19).
+
+**What to say to a tech lead.** "Prometheus collects the service's numbers and Grafana shows them on one
+dashboard that lives in the repository. Eight alert rules say what is wrong, why it matters and where to
+look. Everything is pinned by digest, runs as non-root, and can reach only what it needs."

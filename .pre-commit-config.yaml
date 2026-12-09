@@ -3,7 +3,7 @@ repos:
     hooks:
       - id: check-yaml
         name: check yaml
-        entry: uv run --no-sync python -m pre_commit_hooks.check_yaml
+        entry: uv run --no-sync python -m pre_commit_hooks.check_yaml --allow-multiple-documents
         language: system
         types: [yaml]
         exclude: ^deploy/helm/[^/]+/templates/ # Helm templates are not plain YAML

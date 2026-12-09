@@ -1,0 +1,88 @@
+# Alert rules (slice 4-8b). Check them with promtool before applying: see docs/25 section 23.
+# Every alert says what is wrong, why it matters and what to look at first. No alert here can name a
+# person: there is no Alertmanager yet (finding F-26), so alerts are seen in Prometheus and Grafana.
+groups:
+  - name: bfs-service
+    rules:
+      - alert: BfsDown
+        expr: up{job="bfs-reg-copilot"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The service cannot be scraped."
+          why: "Prometheus cannot read the service's metrics, so every other alert is blind."
+          first_look: "kubectl get pods; then the Prometheus Targets page. A wrong access key also shows here."
+
+      - alert: BfsNotReady
+        expr: bfs_last_ready_ok == 0
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The service reports not ready."
+          why: "A dependency (database or model server) is unreachable, so questions fail."
+          first_look: "The log line \"not ready: dependency=...\" names which one."
+
+      - alert: BfsHighErrorRatio
+        expr: >
+          sum(rate(bfs_ask_requests_total{outcome=~"dependency_unavailable|unusable_output|internal"}[15m]))
+          / sum(rate(bfs_ask_requests_total[15m])) > 0.1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 10% of questions fail."
+          why: "Callers are getting errors instead of answers or refusals."
+          first_look: "The outcome panel on the dashboard shows which kind of failure."
+
+      - alert: BfsSlowAnswers
+        expr: >
+          histogram_quantile(0.95, sum by (le) (rate(bfs_ask_duration_seconds_bucket[30m]))) > 10
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "95% of answers take longer than 10 seconds."
+          why: "This is the M3 target. On the local model it is expected to fire; that is the measured result."
+          first_look: "The \"where the time goes\" panel: model time against total time."
+
+      - alert: BfsModelDependencyFailing
+        expr: increase(bfs_dependency_failures_total{dependency=~"generator|embedding_model"}[10m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The generator or the embedding model failed in the last 10 minutes."
+          why: "Questions failed because a model could not be reached or gave an unusable reply."
+          first_look: "The label on this alert says which model; check the model server."
+
+      - alert: BfsUnverifiedCitations
+        expr: increase(bfs_ask_unverified_citations_total[1h]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "An answer cited something that is not in the stored corpus."
+          why: "A citation that cannot be traced to a stored passage is the failure this system exists to prevent."
+          first_look: "Compare the corpus fingerprint in /status with the one in the release record."
+
+      - alert: BfsAuthFailures
+        expr: increase(bfs_auth_failures_total[10m]) > 10
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 10 requests with a missing or wrong key in 10 minutes."
+          why: "A caller is misconfigured, or someone is guessing the key. A wrong scraper key also lands here."
+          first_look: "Compare with the rate-limit panel; check which client addresses are in the logs."
+
+      - alert: BfsRateLimitingHigh
+        expr: increase(bfs_rate_limited_total[10m]) > 20
+        for: 0m
+        labels:
+          severity: info
+        annotations:
+          summary: "More than 20 questions were refused by the rate limit in 10 minutes."
+          why: "One caller is sending questions faster than the service allows."
+          first_look: "The in-progress gauge and the client addresses in the logs."

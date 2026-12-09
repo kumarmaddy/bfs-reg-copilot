@@ -1,0 +1,650 @@
+{
+  "uid": "bfs-overview",
+  "title": "BFS Reg Copilot - service overview",
+  "tags": [
+    "bfs"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "30s",
+  "time": {
+    "from": "now-3h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Ready",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfs-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfs-prometheus"
+          },
+          "expr": "bfs_last_ready_ok",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "description": "1 when the latest readiness check passed.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "NOT READY",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Ready",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Scrape up",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfs-prometheus"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfs-prometheus"
+          },
+          "expr": "up{job=\"bfs-reg-copilot\"}",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "description": "1 when Prometheus can read the service's metrics.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "DOWN",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Up",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Questions in progress",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfs-prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfs-prometheus"
+          },
+          "expr": "bfs_asks_in_progress",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "description": "Accepted and not finished, including any waiting their turn. The service answers one at a time.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Alerts firing",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfs-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfs-prometheus"
+          },
+          "expr": "count(ALERTS{alertstate=\"firing\"}) or vector(0)",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "description": "Alerts firing now. The table at the bottom lists them.",
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Unverified citations (24 h)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfs-prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfs-prometheus"
+          },
+          "expr": "increase(bfs_ask_unverified_citations_total[24h])",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "description": "Citations that could not be traced to a stored passage. Any value above 0 needs a look.",
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Answer time p50 and p95 (seconds)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfs-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfs-prometheus"
+          },
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(bfs_ask_duration_seconds_bucket[15m])))",
+          "refId": "A",
+          "legendFormat": "p50"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfs-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(bfs_ask_duration_seconds_bucket[15m])))",
+          "refId": "B",
+          "legendFormat": "p95"
+        }
+      ],
+      "description": "The line at 10 s is the M3 target. Estimated from histogram buckets, so values are approximate.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 10
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Where the time goes (average seconds per question)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfs-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfs-prometheus"
+          },
+          "expr": "rate(bfs_ask_duration_seconds_sum[15m]) / rate(bfs_ask_duration_seconds_count[15m])",
+          "refId": "A",
+          "legendFormat": "whole question"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfs-prometheus"
+          },
+          "expr": "rate(bfs_model_duration_seconds_sum[15m]) / rate(bfs_model_duration_seconds_count[15m])",
+          "refId": "B",
+          "legendFormat": "model"
+        }
+      ],
+      "description": "The gap between the two lines is retrieval, checking and refusals that never reached the model.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Questions per minute by outcome",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfs-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfs-prometheus"
+          },
+          "expr": "sum by (outcome) (rate(bfs_ask_requests_total[5m])) * 60",
+          "refId": "A",
+          "legendFormat": "{{outcome}}"
+        }
+      ],
+      "description": "answered and refused are normal; the rest are failures.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Tokens per question",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfs-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfs-prometheus"
+          },
+          "expr": "sum(rate(bfs_model_tokens_total{kind=\"prompt\"}[15m])) / sum(rate(bfs_model_calls_total[15m]))",
+          "refId": "A",
+          "legendFormat": "in (prompt)"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfs-prometheus"
+          },
+          "expr": "sum(rate(bfs_model_tokens_total{kind=\"completion\"}[15m])) / sum(rate(bfs_model_calls_total[15m]))",
+          "refId": "B",
+          "legendFormat": "out (answer)"
+        }
+      ],
+      "description": "What each question costs the model. Multiply by a provider's price per token for money.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Model speed (tokens per second)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfs-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfs-prometheus"
+          },
+          "expr": "rate(bfs_model_decode_tokens_total[15m]) / rate(bfs_model_decode_seconds_total[15m])",
+          "refId": "A",
+          "legendFormat": "writing the answer"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfs-prometheus"
+          },
+          "expr": "rate(bfs_model_prefill_tokens_total[15m]) / rate(bfs_model_prefill_seconds_total[15m])",
+          "refId": "B",
+          "legendFormat": "reading the prompt"
+        }
+      ],
+      "description": "From the provider's own timings. Empty for a provider that does not report them.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Dependency failures (events per 5 minutes)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfs-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfs-prometheus"
+          },
+          "expr": "sum by (dependency) (increase(bfs_dependency_failures_total[5m]))",
+          "refId": "A",
+          "legendFormat": "{{dependency}}"
+        }
+      ],
+      "description": "Readiness probes count too, so a database outage shows as a steady rate, not a single event.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Refused requests per 10 minutes",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfs-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfs-prometheus"
+          },
+          "expr": "increase(bfs_rate_limited_total[10m])",
+          "refId": "A",
+          "legendFormat": "rate limited"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfs-prometheus"
+          },
+          "expr": "increase(bfs_auth_failures_total[10m])",
+          "refId": "B",
+          "legendFormat": "missing or wrong key"
+        }
+      ],
+      "description": "Rate limited = too many questions. Wrong key = a misconfigured caller or a guess.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "type": "table",
+      "title": "Alerts firing",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bfs-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "bfs-prometheus"
+          },
+          "expr": "ALERTS{alertstate=\"firing\"}",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "description": "Prometheus has no Alertmanager yet, so this table is where alerts are seen (finding F-26).",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true,
+              "__name__": true,
+              "alertstate": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  }
+}

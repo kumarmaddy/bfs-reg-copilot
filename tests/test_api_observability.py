@@ -276,7 +276,8 @@ def test_status_shows_the_new_totals_without_changing_the_old_shape() -> None:
     body = client.get("/status").json()
     assert body["requests"]["answered"] == 1
     assert set(body["latency"]) == {"count", "p50", "p95"}
-    assert body["model"] == {
+    # 4-8a2 adds the two speeds; the 4-8a fields must stay exactly as they were.
+    assert {k: v for k, v in body["model"].items() if not k.endswith("_per_s")} == {
         "calls": 1,
         "prompt_tokens": 700,
         "completion_tokens": 40,

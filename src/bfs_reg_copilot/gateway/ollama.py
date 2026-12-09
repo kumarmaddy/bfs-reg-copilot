@@ -38,6 +38,13 @@ DEFAULT_SEED: Final = 20261123
 CHARS_PER_TOKEN: Final = 3  # deliberately pessimistic: real English averages about 4
 
 
+def _nanoseconds(value: Any) -> float | None:
+    """Ollama reports durations in nanoseconds. Anything else means it did not report one."""
+    if isinstance(value, bool) or not isinstance(value, int | float) or value < 0:
+        return None
+    return float(value) / 1e9
+
+
 def estimate_tokens(text: str) -> int:
     return len(text) // CHARS_PER_TOKEN + 1
 
@@ -148,6 +155,8 @@ class OllamaGateway:
             completion_tokens=int(body.get("eval_count", 0)),
             finish_reason=str(body.get("done_reason", "stop")),
             latency_s=time.perf_counter() - started,
+            prefill_s=_nanoseconds(body.get("prompt_eval_duration")),
+            decode_s=_nanoseconds(body.get("eval_duration")),
         )
         self.usage.add(completion)
         return completion

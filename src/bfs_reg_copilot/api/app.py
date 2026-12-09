@@ -59,6 +59,8 @@ def create_app(
     stats = metrics if metrics is not None else Metrics(facts)
     if service.usage_sink is None:
         service.usage_sink = stats.record_model_usage
+    if service.timing_sink is None:
+        service.timing_sink = stats.record_model_timing
     page = {name: (STATIC / name).read_text(encoding="utf-8") for name in PAGE_FILES}
 
     @asynccontextmanager

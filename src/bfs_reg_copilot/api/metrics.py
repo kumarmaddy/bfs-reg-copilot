@@ -42,6 +42,11 @@ def percentile(values: list[float], fraction: float) -> float | None:
     return ordered[rank - 1]
 
 
+def _rate(tokens: int | float, seconds: float) -> float | None:
+    """Tokens per second, or None when nothing has been timed yet."""
+    return round(tokens / seconds, 2) if seconds > 0 else None
+
+
 class Metrics:
     def __init__(
         self, info: Mapping[str, str] | None = None, clock: Callable[[], float] = time.time
@@ -68,6 +73,22 @@ class Metrics:
         self._model_bucket_counts = [0] * len(BUCKETS)
         self._model_count = 0
         self._model_sum = 0.0
+        self._phase = {
+            "prefill_tokens": 0,
+            "prefill_seconds": 0.0,
+            "decode_tokens": 0,
+            "decode_seconds": 0.0,
+        }
+
+    def record_model_timing(
+        self, prefill_tokens: int, prefill_seconds: float, decode_tokens: int, decode_seconds: float
+    ) -> None:
+        """Reading the prompt and writing the reply, for the calls where the provider said."""
+        with self._lock:
+            self._phase["prefill_tokens"] += max(0, prefill_tokens)
+            self._phase["prefill_seconds"] += max(0.0, prefill_seconds)
+            self._phase["decode_tokens"] += max(0, decode_tokens)
+            self._phase["decode_seconds"] += max(0.0, decode_seconds)
 
     def ask_started(self) -> None:
         with self._lock:
@@ -143,6 +164,12 @@ class Metrics:
                     "prompt_tokens": self._model_tokens["prompt"],
                     "completion_tokens": self._model_tokens["completion"],
                     "seconds": round(self._model_sum, 3),
+                    "prefill_tokens_per_s": _rate(
+                        self._phase["prefill_tokens"], self._phase["prefill_seconds"]
+                    ),
+                    "decode_tokens_per_s": _rate(
+                        self._phase["decode_tokens"], self._phase["decode_seconds"]
+                    ),
                 },
                 "dependency_failures": dict(self._dependency_failures),
             }
@@ -216,6 +243,33 @@ class Metrics:
             lines.append(f'bfs_model_duration_seconds_bucket{{le="+Inf"}} {self._model_count}')
             lines.append(f"bfs_model_duration_seconds_sum {self._model_sum:.6f}")
             lines.append(f"bfs_model_duration_seconds_count {self._model_count}")
+            for name, key, kind_help in (
+                (
+                    "bfs_model_prefill_tokens_total",
+                    "prefill_tokens",
+                    "Prompt tokens of the calls whose reading time was reported.",
+                ),
+                (
+                    "bfs_model_prefill_seconds_total",
+                    "prefill_seconds",
+                    "Seconds the model spent reading prompts, for those calls.",
+                ),
+                (
+                    "bfs_model_decode_tokens_total",
+                    "decode_tokens",
+                    "Reply tokens of the calls whose writing time was reported.",
+                ),
+                (
+                    "bfs_model_decode_seconds_total",
+                    "decode_seconds",
+                    "Seconds the model spent writing replies, for those calls.",
+                ),
+            ):
+                add(name, "counter", kind_help)
+                value = self._phase[key]
+                lines.append(
+                    f"{name} {value:.6f}" if key.endswith("seconds") else f"{name} {value}"
+                )
             add("bfs_info", "gauge", "What is running. The value is always 1.")
             labels = ",".join(f'{k}="{_escape(v)}"' for k, v in sorted(self._info.items()))
             lines.append(f"bfs_info{{{labels}}} 1")

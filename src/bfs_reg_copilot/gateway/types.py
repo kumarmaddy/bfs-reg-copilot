@@ -24,6 +24,9 @@ class Completion:
     completion_tokens: int
     finish_reason: str  # "stop" is normal; "length" means the reply was cut off
     latency_s: float
+    # Where the time went, when the provider says. None means "not reported", never "zero".
+    prefill_s: float | None = None  # reading the prompt
+    decode_s: float | None = None  # writing the reply
 
 
 @dataclass
@@ -34,12 +37,24 @@ class Usage:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     seconds: float = 0.0
+    # Only calls whose provider reported the split are counted here, tokens and seconds together,
+    # so tokens per second is never computed from a mix of timed and untimed calls.
+    prefill_tokens: int = 0
+    prefill_seconds: float = 0.0
+    decode_tokens: int = 0
+    decode_seconds: float = 0.0
 
     def add(self, completion: Completion) -> None:
         self.calls += 1
         self.prompt_tokens += completion.prompt_tokens
         self.completion_tokens += completion.completion_tokens
         self.seconds += completion.latency_s
+        if completion.prefill_s is not None:
+            self.prefill_tokens += completion.prompt_tokens
+            self.prefill_seconds += completion.prefill_s
+        if completion.decode_s is not None:
+            self.decode_tokens += completion.completion_tokens
+            self.decode_seconds += completion.decode_s
 
 
 class LLMGateway(Protocol):

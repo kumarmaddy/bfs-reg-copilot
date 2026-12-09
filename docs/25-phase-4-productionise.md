@@ -602,3 +602,45 @@ Labels have a fixed, small set of values, so a failure cannot create endless new
 **Limits.** Counters reset when the pod restarts; Prometheus handles that. "Model time" is what the
 gateway measured, so for a hosted model it includes the network. Cost in money needs a price per token,
 which depends on the provider and is not set here.
+
+## 22b. Slice 4-8a2: what the live check of 4-8a showed
+
+**What we saw (2026-12-08, kind).** With Postgres scaled to 0, `/ready` stayed `200` for over 15 s.
+After Postgres came back, the first question failed with `503` and the next one worked.
+
+**Finding F-24: readiness did not test the database.** `/ready` asked the model server only. The
+database was checked when the service first connected, never again, so a connection that had
+died was reported as ready. In Kubernetes the readiness probe decides whether traffic is sent to the
+pod, so a pod with a dead database stayed in service and every question failed. The alert planned
+for slice 4-8b (`bfs_last_ready_ok == 0`) could not have caught a database outage.
+**Fix:** readiness now runs `SELECT 1` on the open connection, under the same lock as questions, so
+it cannot interrupt one. It ends its own transaction.
+
+**Finding F-25: the first question after a database restart failed.** The held connection was dead;
+the first query found out, the service dropped it, and the next question reconnected. A user saw one
+avoidable `503`. **Fix:** a database failure that happens *before the model was called* is retried
+once on a fresh connection. Retrieval only reads, so repeating it is safe.
+It is not retried when:
+- the failure is not the database (a model failure is not made better by asking twice);
+- the model was already called (a retry would pay for a second answer, 20 s on local hardware);
+- the pipeline cannot tell us whether the model was called (no totals: we do not guess).
+If the database is really down, the retry fails and the caller gets the `503` as before: one extra
+attempt, not a loop.
+
+**Reading speed and writing speed.** Ollama reports how long it spent reading the prompt and writing
+the reply. The gateway now keeps them (`Completion.prefill_s`, `decode_s`; `None` means "not
+reported", never zero). Totals are kept as tokens and seconds *together*, only for calls that
+reported them, so the speed is never computed from a mix of timed and untimed calls. Metrics:
+`bfs_model_prefill_{tokens,seconds}_total` and `bfs_model_decode_{tokens,seconds}_total`; speed is
+`rate(tokens) / rate(seconds)` in Prometheus. `/status` shows `prefill_tokens_per_s` and
+`decode_tokens_per_s` (`null` until something has been timed). A hosted model that reports no split
+leaves these empty; the blended figure from 4-8a still works there.
+
+**Limits.**
+- Ollama can report a small prompt count when part of the prompt was cached from the previous call,
+  which makes the reading speed look low or high `[to verify]` on this setup. Decode speed is not
+  affected.
+- The retry hides one stale connection from the caller but not from the operator: it is logged as
+  `retrying once on a fresh connection`.
+- Readiness now fails when the database blips. With one replica that changes little (questions fail
+  either way), and it makes the alert truthful.

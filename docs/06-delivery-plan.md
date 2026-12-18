@@ -27,7 +27,7 @@ the **cut order** below says what to drop first.
 
 The Azure free credit lasts 30 days from sign-up, so create the account only when Phase 4 starts.
 
-Phase 3b (retrieval) was added on 2026-11-29 by the owner after the hold-out result (doc 22). Later windows move by the length of 3b. Phase 3b closed on 2026-11-29 with no change adopted. The Azure clock still starts only when Phase 4 starts.
+Phase 3b (retrieval) was added on 2026-11-29 by the owner after the hold-out result (doc 22). Later windows move by the length of 3b. Phase 3b closed on 2026-11-29 with no change adopted. The Azure clock still starts only when Phase 4 starts. Phase 4 was closed on 2026-12-18, partly done: no Azure account was created, and the load test, tracing, the cloud design document and Phase 5 were not done (doc 26).
 
 ## Cut order if time runs short
 

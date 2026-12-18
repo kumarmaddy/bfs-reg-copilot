@@ -17,11 +17,12 @@ exact source section. Built to the engineering and governance patterns used in b
 | 0. Frame and govern | Concept brief, metrics, risk register, source register, ADRs, repo baseline | Complete |
 | 1. Data pipeline | Acquire, parse, chunk and index the documents | Complete |
 | 2. Baseline RAG and evaluation | Stock model, gold question set, first measured scores | Complete (tag `phase-2-complete`) |
-| 3. Improve | Hybrid retrieval, reranking, abstention, optional fine-tuning | Ready to start |
-| 4. Productionise | Terraform, Kubernetes, CI/CD, monitoring on Azure Canada Central | Not started |
-| 5. Shadow pilot and operate | Simulated pilot, model card, inventory entry, runbook, demo | Not started |
+| 3. Improve | Retrieval experiments, output guard, hold-out run, release candidate | Complete (tag `rc-2`) |
+| 4. Productionise | Container, Kubernetes on a local cluster, access key, rate limit, network rules, image scan in CI, monitoring and a canary | Closed 2026-12-18, partly done: cloud build, load test and tracing were not done ([`docs/26`](docs/26-phase-4-review-and-project-closure.md)) |
+| 5. Shadow pilot and operate | Simulated pilot, model card, inventory entry, runbook, demo | Not started (the project was closed before it) |
 
-Start with [`docs/00-index.md`](docs/00-index.md).
+Start with [`docs/00-index.md`](docs/00-index.md). For where the project ended, what is not done
+and how to pick it up again, read [`docs/26`](docs/26-phase-4-review-and-project-closure.md).
 
 ## First measured result (baseline, dev split)
 
@@ -64,9 +65,16 @@ flowchart LR
     API -. same pipeline .-> EVAL
 ```
 
-Planned, not built: hybrid retrieval and reranking, refusal thresholds, authentication,
-Terraform and Kubernetes deployment, observability, and a hosted model on Azure Canada Central.
-The choices and the alternatives rejected are recorded in [`docs/adr/`](docs/adr/).
+Built since the baseline (Phase 4): an output guard that withholds uncited answers, an access key and
+a rate limit on the API, a web page with `/status` and `/metrics`, a container image that CI builds
+and scans, a Helm chart and a Postgres for a local Kubernetes cluster (kind), network rules,
+Prometheus and Grafana with alert rules and a dashboard, and a canary that asks ten known
+questions every six hours.
+
+Not built: hybrid retrieval and reranking (tried in Phase 3b, not adopted), a cloud deployment
+(Terraform and AKS), a load test of the deployed service, request tracing, and the shadow pilot.
+The hosted-model adapter exists but was tested only against a fake server. The choices and the
+alternatives rejected are recorded in [`docs/adr/`](docs/adr/).
 
 ## Quick start
 
@@ -102,7 +110,10 @@ Details: ingest [`docs/10`](docs/10-orchestration.md), database [`docs/14`](docs
 retrieval [`docs/15`](docs/15-retrieval.md), generator [`docs/16`](docs/16-generator.md),
 API [`docs/18`](docs/18-api.md), evaluation [`docs/13`](docs/13-evaluation-harness.md).
 
-The API has no authentication and listens only on `127.0.0.1`.
+Run directly, the API listens only on `127.0.0.1`. On the Kubernetes setup it requires an access key
+and rate-limits questions ([`docs/25`](docs/25-phase-4-productionise.md) sections 17 and 18). The
+steps for that setup are in docs/25 sections 13 to 24; [`docs/26`](docs/26-phase-4-review-and-project-closure.md)
+section 9 lists them in order.
 
 ## Repository layout
 
@@ -110,12 +121,30 @@ The API has no authentication and listens only on `127.0.0.1`.
 docs/            governance documents and architecture decision records (ADRs)
 data/sources/    source and licence register (YAML, validated in CI)
 dags/            the Airflow ingest pipeline
-src/             application code: ingest, store, embed, retrieve, gateway, rag, api, eval
+src/             application code: ingest, store, embed, retrieve, gateway, rag, api, canary, eval
 tests/           automated tests (the database tests run when BFS_TEST_DATABASE_URL is set)
-eval/gold/       the gold question sets (v1 and v2; a hold-out is sealed in code)
+eval/gold/       the gold question sets (v1 to v7; a hold-out is sealed in code)
 eval/baselines/  recorded baseline grades and manifest, without any source text
+deploy/          Helm chart, kind cluster settings, Postgres and monitoring manifests
+ci/              support files for CI (the image-scan exception list)
 .github/         CI, security scanning, issue and pull request templates
 ```
+
+## Known limits
+
+- **An answer can be wrong and still carry real-looking citations.** The output guard checks that
+  the cited passages exist and were retrieved. It does not check that they answer the question
+  (docs/25, F-35). Always read the cited source.
+- **Quality is below the targets.** M1 (cited-answer accuracy) and M6 (faithfulness) are below their
+  targets, and multi-part questions are weak ([`docs/24`](docs/24-closing-note.md)). The canary shows
+  three definition questions that retrieval still misses.
+- **Speed is below the target.** The 10-second p95 target (M3) is not met on a laptop CPU with a 7B
+  model: about 13 seconds of model time for a warm question, and more for the first one. The formal
+  100-request load test was not run.
+- **No independent review, and the corpus is a snapshot** from 2026-11-19. One page (OSFI B-10) may
+  already be out of date ([`docs/24`](docs/24-closing-note.md) section 4).
+- **Unofficial and not advice.** This is not legal or compliance advice. The regulators' terms allow
+  non-commercial reproduction only; use inside a bank needs Legal's view first (RAID I-15).
 
 ## Sources, terms and attribution
 

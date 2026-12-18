@@ -1,6 +1,6 @@
 # Documentation index
 
-Project: **bfs-reg-copilot**. Document set version 0.6, dated 2026-11-29. Phases 0 to 2 complete; the Phase 3 experiments, the hold-out and Phase 3b (retrieval) are finished: `rc-1` stays, and the Phase 4 decision is open.
+Project: **bfs-reg-copilot**. Document set version 0.7, dated 2026-12-18. Phases 0 to 3 complete (`rc-2`). Phase 4 closed on 2026-12-18, partly done. Phase 5 was not started. The project is closed; start with doc 26.
 
 ## How to use this set
 
@@ -34,6 +34,7 @@ values: **Draft** (written, not yet reviewed), **In review**, **Accepted**, **Su
 | 23 | [Gate 4: Phase 3 review and I-14 review](23-gate-4-phase-3-review.md) | rc-2 evidence, known limits, licence and model-risk review | 4 | Draft |
 | 24 | [Closing note and handover](24-closing-note.md) | What shipped, what was not done, corpus currency, decisions, how to run and roll back | 4 | Draft |
 | 25 | [Phase 4: productionise](25-phase-4-productionise.md) | Plan, findings, slices, cost rules and the effort log for taking rc-2 to a deployed service | 4 | Draft |
+| 26 | [Phase 4 review and project closure](26-phase-4-review-and-project-closure.md) | What was done and measured in Phase 4, what was not, the risks that remain, and how to pick it up again | 5 | Draft |
 | ADR | [Architecture decision records](adr/README.md) | Why the stack is what it is, and what we rejected | 0 | Accepted |
 
 Machine-readable governance lives in [`../data/sources/register.yaml`](../data/sources/register.yaml)

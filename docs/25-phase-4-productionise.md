@@ -1,6 +1,6 @@
 # Phase 4: productionise
 
-Written 2026-12-07. Status: **Plan, owner-approved scope**: `kind` first, then one timed AKS run; a hosted model
+Written 2026-12-07. **Closed 2026-12-18, partly done: the outcome is in [doc 26](26-phase-4-review-and-project-closure.md).** Original status: **Plan, owner-approved scope**: `kind` first, then one timed AKS run; a hosted model
 behind the gateway; **a web page where a user asks a question and reads the cited answer, and a view of the
 service's health and performance** (owner request, 2026-12-07). Purpose, in the owner's words: understand the effort
 of taking a solution to production, so the experience is complete. So the phase keeps an **effort and cost log**
@@ -84,22 +84,25 @@ Phoenix only if prompt-level debugging proves necessary.
 - Public data only. The hosted-model exception (ADR-0008) applies to the learning environment only.
 - The page is not exposed beyond the owner's machine or cluster until slice 4-5 is merged.
 
-## 6. Effort and cost log (fill in as each slice closes)
+## 6. Effort and cost log (closed 2026-12-18)
+
+Hours were never recorded, so the estimate and actual columns are empty by fact, not by omission. No
+Azure account was created, so every cost is zero. The last column is the useful one.
 
 | Slice | Estimate (h) | Actual (h) | Azure cost (CAD) | What surprised us |
 |---|---|---|---|---|
-| 4-1 |  |  | 0 |  |
-| 4-2 |  |  | 0 |  |
-| 4-3 |  |  | 0 |  |
-| 4-4 |  |  | 0 |  |
-| 4-5 |  |  | 0 |  |
-| 4-6 |  |  |  |  |
-| 4-7 |  |  | 0 |  |
-| 4-8 |  |  | 0 |  |
-| 4-9 |  |  |  |  |
-| 4-10 |  |  | 0 |  |
-| 4-11 |  |  |  |  |
-| 4-12 |  |  | 0 |  |
+| 4-1 | not recorded | not recorded | 0 | A pinned installer version has to be passed to every build (F-22) |
+| 4-2 | not recorded | not recorded | 0 | The API ran without the output guard that all the evidence assumed (F-8); `/ready` waited behind a running question (F-9) |
+| 4-3 | not recorded | not recorded | 0 | Smart App Control blocked `helm.exe` (F-12); the readiness log did not say which dependency failed (F-11) |
+| 4-4 | not recorded | not recorded | 0 | A running pod does not re-read a changed Secret; the cluster fingerprint matched at the first try |
+| 4-5 | not recorded | not recorded | 0 | A bot's automatic security fix created a denial-of-service weakness (F-19); a shared key is a gate, not an identity (F-17) |
+| 4-6 | not recorded | not recorded | 0 | Built and tested against a fake server only, so cost and latency on a hosted model stay unmeasured |
+| 4-7 | not recorded | not recorded | 0 | The first scan found 7 HIGH findings and the base image had no fix yet, so a time-boxed exception (I-17); Dependabot proposed Python 3.15 (F-23) |
+| 4-8 | not recorded | not recorded | 0 | Readiness did not test the database (F-24); the first question after a database restart failed (F-25); the canary pod crashed on a variable name Kubernetes also uses (F-33); the canary found three known retrieval misses (F-34) |
+| 4-9 | not run | not run | 0 | The load test was not run (doc 26 section 5) |
+| 4-10 | not built | not built | 0 | Cloud implementation skipped by decision (section 14) |
+| 4-11 | not built | not built | 0 | Same; the design document that was to replace it was not written |
+| 4-12 | n/a | n/a | 0 | [Doc 26](26-phase-4-review-and-project-closure.md) |
 
 ## 12. Notes added during slice 4-2
 

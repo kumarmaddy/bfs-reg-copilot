@@ -16,6 +16,8 @@ import pytest
 import yaml
 
 from bfs_reg_copilot.api.metrics import Metrics
+from bfs_reg_copilot.canary.exporter import CanaryMetrics
+from bfs_reg_copilot.canary.runner import ItemResult
 
 ROOT = Path(__file__).resolve().parents[1]
 OBS = ROOT / "deploy" / "observability"
@@ -38,8 +40,10 @@ def _containers(name: str) -> list[dict[str, Any]]:
 def _exposed_metric_names() -> set[str]:
     metrics = Metrics({"release": "test"})
     metrics.record_ready(True)  # the readiness gauge only appears after the first check
+    canary = CanaryMetrics()  # its gauges appear only after a pass
+    canary.record_run([ItemResult("x", "answerable", "pass", "ok", 1.0)], 1.0)
     names = set()
-    for line in metrics.render().splitlines():
+    for line in (metrics.render() + canary.render()).splitlines():
         match = re.match(r"# TYPE (\S+) (\S+)", line)
         if match:
             name, kind = match.groups()
@@ -205,7 +209,7 @@ def test_prometheus_may_only_be_asked_by_grafana_and_only_scrape_the_service() -
     sender = spec["ingress"][0]["from"][0]["podSelector"]["matchLabels"]
     assert sender == {"app.kubernetes.io/name": "bfs-grafana"}
     assert _ports(spec["ingress"]) == {9090}
-    assert _ports(spec["egress"]) == {53, 8000}
+    assert _ports(spec["egress"]) == {53, 8000, 9100}  # name lookups, the service, the canary
 
 
 def test_grafana_may_only_reach_prometheus_and_name_lookups() -> None:

@@ -1,0 +1,102 @@
+# The canary (slice 4-8c): asks the running service ten fixed questions every six hours and reports
+# whether it still behaves as the gold set expects. It runs the same image as the service, so a
+# rebuild of the image needs `kind load` and a restart of both. See docs/25 section 24.
+apiVersion: v1
+kind: Service
+metadata:
+  name: bfs-canary
+  labels:
+    app.kubernetes.io/name: bfs-canary
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: bfs-canary
+  ports:
+    - name: metrics
+      port: 9100
+      targetPort: metrics
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bfs-canary
+  labels:
+    app.kubernetes.io/name: bfs-canary
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: bfs-canary
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: bfs-canary
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: canary
+          image: bfs-reg-copilot:dev
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "bfs_reg_copilot.canary"]
+          env:
+            - name: BFS_CANARY_URL
+              value: http://bfs-bfs-reg-copilot:80
+            # The service's access key, from the Secret that already holds it. Never a value here.
+            - name: BFS_CANARY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: bfs-api
+                  key: key
+                  optional: false
+            - name: BFS_CANARY_ITEMS
+              value: /etc/canary/items.json
+            # Ten questions at about 20 seconds each, 35 seconds apart: a pass takes under ten
+            # minutes. The service answers one question at a time, so a pass makes real users wait
+            # briefly; every six hours keeps that rare. See docs/25 section 24 (finding F-31).
+            - name: BFS_CANARY_INTERVAL_S
+              value: "21600"
+            - name: BFS_CANARY_PACE_S
+              value: "35"
+          ports:
+            - name: metrics
+              containerPort: 9100
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: items
+              mountPath: /etc/canary
+              readOnly: true
+      volumes:
+        - name: items
+          configMap:
+            name: bfs-canary-items

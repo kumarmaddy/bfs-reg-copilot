@@ -24,3 +24,12 @@ scrape_configs:
   - job_name: prometheus
     static_configs:
       - targets: ["localhost:9090"]
+
+  # The canary (slice 4-8c). It reports a pass over its questions every six hours, so one scrape a
+  # minute is plenty. It needs no key: a network rule lets only Prometheus reach it.
+  - job_name: bfs-canary
+    scrape_interval: 60s
+    static_configs:
+      - targets: ["bfs-canary:9100"]
+        labels:
+          service: bfs-canary

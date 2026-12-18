@@ -86,3 +86,47 @@ groups:
           summary: "More than 20 questions were refused by the rate limit in 10 minutes."
           why: "One caller is sending questions faster than the service allows."
           first_look: "The in-progress gauge and the client addresses in the logs."
+
+  - name: bfs-canary
+    rules:
+      - alert: BfsCanaryDown
+        expr: up{job="bfs-canary"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The canary cannot be scraped."
+          why: "Without the canary there is no standing check that the answers are still right."
+          first_look: "kubectl get pods and kubectl logs deploy/bfs-canary."
+
+      - alert: BfsCanaryStale
+        expr: >
+          (time() - bfs_canary_last_run_timestamp_seconds > 46800)
+          or absent(bfs_canary_last_run_timestamp_seconds)
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The canary has not finished a pass in 13 hours."
+          why: "It runs every 6 hours, so it has stopped or is stuck, and quality is not being checked."
+          first_look: "kubectl logs deploy/bfs-canary: the last line says which question it is on."
+
+      - alert: BfsCanaryQualityDrop
+        expr: bfs_canary_pass_ratio < 1
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "A canary question that is not a known gap failed in the latest pass."
+          why: "The service is up but finding the wrong passage, or answering what it should refuse."
+          first_look: "The canary table shows which question failed; kubectl logs deploy/bfs-canary says why."
+
+      - alert: BfsCanaryErrors
+        expr: bfs_canary_errors > 3
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 3 canary questions got no usable reply in the latest pass."
+          why: "The quality check is blind for those questions. Usually the service was down or busy."
+          first_look: "The canary log gives a fixed reason per question, for example http_503."

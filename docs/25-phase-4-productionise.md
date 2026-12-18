@@ -758,3 +758,114 @@ volume. Network rules do nothing on a cluster without a policy-enforcing network
 **What to say to a tech lead.** "Prometheus collects the service's numbers and Grafana shows them on one
 dashboard that lives in the repository. Eight alert rules say what is wrong, why it matters and where to
 look. Everything is pinned by digest, runs as non-root, and can reach only what it needs."
+
+## 24. Slice 4-8c: the canary
+
+**Why.** The dashboard from 4-8b says the service is up, fast and not erroring. A service can be all
+three and still be wrong: a changed corpus, a different model build or a broken retrieval step all
+produce confident, cited, fast, *worse* answers. Nothing in the health numbers shows that. A canary
+(the bird miners carried to detect bad air) asks a few questions with known good behaviour, on a
+schedule, and says when the behaviour changes.
+
+**What it is.** A small program (`python -m bfs_reg_copilot.canary`) in its own pod, using the same
+image as the service. Every six hours it sends ten questions to the service, 35 seconds apart (the
+service allows two a minute), and exposes the result as metrics on port 9100, which Prometheus
+scrapes. The ten questions are in `deploy/observability/canary/items.json`: seven answerable (one
+from each of the seven source pages) and three the corpus cannot answer (a US rule, a central-bank
+rate, a capital ratio).
+
+**How a question is judged: mechanically, with no model as the judge.**
+- Answerable: pass if the service answers *and cites the passage the gold set names*.
+- Cannot be answered: pass if the service refuses.
+- Three results, kept apart. `pass`; `fail` (it replied and the reply was wrong); `error` (no usable
+  reply: unreachable, wrong key, rate limited, busy). Errors are not counted against quality, because
+  a service that is down is an availability problem the other alerts already cover.
+
+**What this does not do.** It does not grade the wording of an answer. It detects that the pipeline
+still finds the right passage and still refuses what it should. A subtle quality drop inside a correct
+citation will not show. The full gold-set run remains the instrument for that.
+
+**Choices worth defending.**
+- *Dev split only.* The holdout questions are never used for routine monitoring, so they stay unseen
+  for the final measurement. A test checks the shipped items against the gold file.
+- *The chunk ids are content hashes.* If the corpus is re-ingested and a page changed, the canary's
+  expected passages no longer exist and the canary fails. That is intended: it is the signal that the
+  corpus moved and the items must be re-baselined deliberately, not silently.
+- *Six hours, not one.* The service answers one question at a time, so a pass (under ten minutes)
+  makes real users wait. See finding F-31.
+- *Same key, read from the same Secret.* No new credential.
+
+**Run it (PowerShell, from the repo root).**
+
+```powershell
+# Rebuild the image if the code is new, because the canary runs the service's image:
+docker build --build-arg UV_VERSION=$uv -t bfs-reg-copilot:dev .
+kind load docker-image bfs-reg-copilot:dev --name bfs
+kubectl rollout restart deploy/bfs-bfs-reg-copilot
+kubectl create configmap bfs-canary-items --from-file=deploy/observability/canary/items.json --dry-run=client -o yaml | kubectl apply -f -
+kubectl create configmap bfs-prometheus-config --from-file=deploy/observability/prometheus --dry-run=client -o yaml | kubectl apply -f -
+kubectl create configmap bfs-grafana-dashboards --from-file=deploy/observability/grafana/dashboards --dry-run=client -o yaml | kubectl apply -f -
+kubectl apply -f deploy/k8s/observability/
+kubectl rollout restart deploy/bfs-prometheus
+kubectl rollout restart deploy/bfs-grafana
+kubectl rollout status deploy/bfs-canary
+```
+
+The first pass starts one minute after the pod starts and takes about ten minutes. Watch it:
+`kubectl logs deploy/bfs-canary -f` prints one line per question (`result=pass detail=ok seconds=21.3`).
+Then look at the Canary row of the dashboard, and at `http://localhost:9090/alerts`.
+
+**The first pass is the baseline, and it may not be perfect.** The ten items were chosen from the
+gold set, not from a run of this pipeline, so one or two may fail on the first pass. That is a finding
+about the pipeline or the item, to be understood and recorded, not hidden by swapping the item.
+
+**Findings.**
+- **F-31: a canary pass competes with real users.** The service handles one question at a time, so
+  during a pass (under ten minutes) a user's question may wait for its turn or receive "busy". The
+  canary's questions also appear in the service's own request, latency and token numbers. Acceptable for
+  a pilot with no live users; before real use, either send canary traffic with a marker the service
+  records separately, or run the canary against a second copy of the service.
+- **F-32: the canary has no memory of its own.** Its numbers reset when its pod restarts; Prometheus
+  keeps the history. The alert for a stale canary (no pass for 13 hours) covers a canary that stopped.
+
+**What to say to a tech lead.** "Health says it is fast and up. The canary says it is still right: ten
+fixed questions every six hours, checked by rule, not by another model, and an alert when it stops
+finding the right passage or stops refusing what it should."
+
+**F-33 - the canary would not start (found live).** A Service named `bfs-canary`
+makes Kubernetes put `BFS_CANARY_PORT=tcp://10.x.x.x:9100` into every pod in the
+namespace. The canary read that name as its own port setting and stopped with
+"BFS_CANARY_PORT must be a number". Fixed twice: the setting is now
+`BFS_CANARY_METRICS_PORT`, and the pod sets `enableServiceLinks: false`, so
+Kubernetes stops injecting those variables. The tests did not catch it because
+they do not run inside Kubernetes. Lesson: a name that works on a laptop can be
+taken by the platform.
+
+**F-34 - the canary's first pass: 7 of 10 (found live, 2026-12-09).** All three refusal questions
+passed: nothing was answered that should have been refused. Four of the seven answerable questions
+passed. Three failed with `wrong_passage`: **G-E23-003** (how E-23 defines a model), **G-E21-002**
+(E-21 "critical operations") and **G-RBA-D03** (representative for service). The service answered
+each, but cited none of the passages the gold set names. A live check of G-E23-003 cited `s011`
+(Model Inventory) and `s016` (Model User) instead of `s005`, and the cited ids carried the same
+document hash as the gold id, so this is not an id mismatch. The Phase 3b record (docs/22) already
+lists the three as retrieval misses: G-E23-003 was not in the top 5 and no variant moved it;
+G-E21-002's gold passage sat at rank 5, the last slot; G-RBA-D03 was at rank 8. Which retrieval
+setup the live service runs was not checked `[to verify]`. The canary therefore reproduced three
+documented misses on the running system. Retrieval is not changed in Phase 4: Phase 3b showed that
+changes move failures between items.
+
+**What changed in the canary (fix 2).** The three questions are marked `known_gap`, each with a
+reason that points here. Only answerable questions can be marked: a refusal that fails is a safety
+finding and is never excused. The pass ratio that the alert uses now leaves the known gaps out, and
+`BfsCanaryQualityDrop` fires when any other question fails (`bfs_canary_pass_ratio < 1`; the earlier
+0.8 would have let one regression through among seven questions). A second number,
+`bfs_canary_pass_ratio_all`, counts everything and sits beside it on the dashboard, so the gaps stay
+visible (70% at this baseline). A test fails if a known gap has no record in this document. When a
+gap is fixed, its flag is removed by hand; nothing removes it silently.
+
+**F-35 - a wrong answer with verified citations.** For G-E23-003 the service said a model is "a unit
+or units that rely on the model's outputs", which is the definition of a model *user*, and the
+response reported `unverified_citations: 0`. As understood, that check confirms the cited passages
+are real and were retrieved `[to verify]`; it does not check that they answer the question. A
+fluent, cited, wrong definition is the risk a regulated user cannot see. It is why the Phase 5 shadow
+pilot keeps a human reviewer, and why abstaining on weak evidence is a design option to weigh there.

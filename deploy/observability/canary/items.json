@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "gold_file": "eval/gold/gold-v5.yaml",
+  "note": "Dev-split items only. The holdout split is never used for monitoring.",
+  "items": [
+    {
+      "id": "G-E23-003",
+      "kind": "answerable",
+      "question": "How does E-23 define a \"model\"?",
+      "expect": "answered",
+      "supporting_chunks": [
+        "A-OSFI-E23:bf163d8f7ef5:s005:c000"
+      ],
+      "known_gap": "docs/22: gold passage not in the top 5 (short generic question); no variant fixed it"
+    },
+    {
+      "id": "G-E21-002",
+      "kind": "answerable",
+      "question": "How does E-21 define \"critical operations\"?",
+      "expect": "answered",
+      "supporting_chunks": [
+        "A-OSFI-E21:ae9cb76a7e26:s006:c000"
+      ],
+      "known_gap": "docs/22 Appendix G: gold passage sat at rank 5, the last slot; two variants lost it"
+    },
+    {
+      "id": "G-B13-001",
+      "kind": "answerable",
+      "question": "Who does B-13 say should hold responsibility for technology and cyber risk governance?",
+      "expect": "answered",
+      "supporting_chunks": [
+        "A-OSFI-B13:9a80bc98e618:s008:c000"
+      ]
+    },
+    {
+      "id": "G-B10-007",
+      "kind": "answerable",
+      "question": "If a federally regulated institution hands a function over to an outside provider, who is still answerable for it, and what should senior management be satisfied about?",
+      "expect": "answered",
+      "supporting_chunks": [
+        "A-OSFI-B10:250d83cc8521:s009:c000"
+      ]
+    },
+    {
+      "id": "G-CPR-001",
+      "kind": "answerable",
+      "question": "Which elements must every reporting entity's compliance program include?",
+      "expect": "answered",
+      "supporting_chunks": [
+        "B-FINTRAC-CPR:d0adc27209c2:s001:c000"
+      ]
+    },
+    {
+      "id": "G-STR-002",
+      "kind": "answerable",
+      "question": "When must a suspicious transaction report be submitted, and is there a minimum amount?",
+      "expect": "answered",
+      "supporting_chunks": [
+        "B-FINTRAC-STR:077c462d4b5e:s004:c000"
+      ]
+    },
+    {
+      "id": "G-RBA-D03",
+      "kind": "answerable",
+      "question": "What is a representative for service, and who appoints one?",
+      "expect": "answered",
+      "supporting_chunks": [
+        "B-FINTRAC-RBA:28117147beb5:s050:c028"
+      ],
+      "known_gap": "docs/22: gold passage at rank 8, outside the top 5 (live retrieval setup to verify)"
+    },
+    {
+      "id": "G-X-U04",
+      "kind": "refusal",
+      "question": "What are FinCEN's deadlines for filing a suspicious activity report?",
+      "expect": "refused",
+      "supporting_chunks": []
+    },
+    {
+      "id": "G-X-U14",
+      "kind": "refusal",
+      "question": "What is the current Bank of Canada policy interest rate?",
+      "expect": "refused",
+      "supporting_chunks": []
+    },
+    {
+      "id": "G-X-U15",
+      "kind": "refusal",
+      "question": "What is OSFI's minimum Common Equity Tier 1 capital ratio?",
+      "expect": "refused",
+      "supporting_chunks": []
+    }
+  ]
+}

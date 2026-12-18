@@ -1,0 +1,10 @@
+# The one data source: Prometheus in this namespace (slice 4-8b). Fixed uid so dashboards can name it.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: bfs-prometheus
+    type: prometheus
+    access: proxy
+    url: http://bfs-prometheus:9090
+    isDefault: true
+    editable: false
